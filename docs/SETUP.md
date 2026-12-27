@@ -1,0 +1,70 @@
+# Setup
+
+Run commands in a terminal opened in `D:\Apps\Movie-Tracker`. You need [Node.js](https://nodejs.org) 22 or newer (`node -v` shows yours).
+
+Never share or commit the TMDB token, the database password or the Supabase secret key.
+
+## 1. Install
+
+```
+npm install
+```
+
+## 2. Connect Supabase
+
+1. Create a project at supabase.com. Save the database password somewhere safe.
+2. Copy `.env.example` to a new file named `.env`.
+3. In Supabase, open **Project Settings > API Keys**. Copy the project URL and the **publishable** key into `.env`.
+4. Create the tables. The project ref is the part before `.supabase.co` in your URL.
+
+```
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase db push
+```
+
+5. In Supabase, open **Authentication** settings and find the **Email** provider:
+   - Turn **Confirm email** off. This is for testing only; part 5 turns it back on.
+   - Set the minimum password length to 8, and require lowercase, uppercase letters and digits.
+
+## 3. Connect movie data
+
+Run this in your own terminal, with your TMDB **API Read Access Token** (the long one) in place of the capitals:
+
+```
+npx supabase secrets set TMDB_TOKEN=YOUR_TOKEN
+npx supabase functions deploy tmdb --use-api
+```
+
+You can do this later. Until then, screens with movies say "Movie data is not set up yet", and you can skip the taste step.
+
+## 4. Run on your phone
+
+1. Install **Expo Go**, and put the phone on the same Wi-Fi as the computer.
+2. Run `npm start` and scan the QR code (Android: in Expo Go; iPhone: with the camera).
+3. If the phone cannot connect, run `npx expo start --tunnel`.
+
+After changing `.env`, stop the app and run `npx expo start --clear`.
+
+## 5. Email codes (needed before real users)
+
+Supabase's built-in email is only for testing: it sends very few messages, and only to your own team.
+
+1. Create an account with an email sending service and get its SMTP details.
+2. Enter them in Supabase under **Authentication > SMTP settings**.
+3. Under **Authentication > Email templates**, paste `supabase/templates/confirm-signup.html` into **Confirm signup** and `reset-password.html` into **Reset password**.
+4. In the Email provider settings, set the code length to 6 and expiry to 600 seconds.
+5. Turn **Confirm email** back on, and set `EXPO_PUBLIC_EMAIL_CODES=true` in `.env`.
+
+## 6. Google login (optional)
+
+1. Create an OAuth client in Google Cloud and add its details in Supabase under **Authentication > Providers > Google**.
+2. Add `movietracker://auth/callback` to Supabase's allowed redirect URLs.
+3. Set `EXPO_PUBLIC_GOOGLE_LOGIN=true`. This needs a development build, not Expo Go.
+
+## Check that it works
+
+- Sign up, pick 3 genres and 2 movies, then close the app halfway and reopen it. It should return to the same step.
+- Search for a movie, open it and play the trailer.
+- Turn on airplane mode and search. It should say "Unable to connect".
+- Log out and back in.

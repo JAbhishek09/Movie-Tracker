@@ -1,0 +1,4 @@
+project_id = "movie-tracker"
+
+[functions.tmdb]
+verify_jwt = true

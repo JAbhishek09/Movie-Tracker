@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Movie Tracker",
+    "slug": "movie-tracker",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "movietracker",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#050608",
+    "ios": { "supportsTablet": false, "bundleIdentifier": "app.movietracker.mobile" },
+    "android": {
+      "package": "app.movietracker.mobile",
+      "adaptiveIcon": { "backgroundColor": "#050608", "foregroundImage": "./assets/images/android-icon-foreground.png" },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": { "output": "single" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-splash-screen", { "backgroundColor": "#050608", "image": "./assets/images/splash-icon.png", "imageWidth": 120 }],
+      ["expo-image-picker", { "photosPermission": "Choose a profile photo.", "cameraPermission": false, "microphonePermission": false }]
+    ],
+    "experiments": { "typedRoutes": true, "reactCompiler": true }
+  }
+}
