@@ -1,0 +1,20 @@
+# Decisions
+
+These override the PRD wherever they differ. Items marked * are defaults Claude chose; the owner can change them.
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| 1 | Money * | Non-commercial: no ads or payments. Revisit the TMDB licence before earning anything |
+| 2 | Age * | 18+ only. Date of birth is checked at sign-up and not stored; only the time of the check is kept |
+| 3 | Friends * | A request must be accepted before one person can recommend to another. Group members can recommend to their group |
+| 4 | Reports * | Go to an admin-only queue reviewed by the owner |
+| 5 | Rating * | Main rating is a verdict: Must Watch, Worth It, One Time, Skip. 1-5 whole stars are optional |
+| 6 | Privacy * | Reviews, diary and lists are never public. Each can be seen by only me, friends, or (lists) a group |
+| 7 | All-user verdicts | Shown only as totals, and only after 5 votes, so no individual vote is exposed |
+| 8 | Custom lists | Included. This reverses the PRD, which removed them |
+| 9 | Title data | TMDB, with its logo and notice. No IMDb scores or logos |
+| 10 | Letterboxd | Only through an export file that the user uploads. No API calls or scraping |
+| 11 | Group roles | Owner and Member only |
+| 12 | Password reset | 6-digit code only |
+| 13 | Not building | Backup & Sync, public groups, tablet layout, online status, badges, streaks |
+| 14 | Sensitive actions | Account deletion, group transfer and data export need a recent login |
