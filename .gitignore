@@ -1,0 +1,22 @@
+node_modules/
+.expo/
+dist/
+ios/
+android/
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+# Mockups show third-party posters and logos; keep them out of the public repo
+/design/
+/Movie_Tracker_Screens_Organized/
+.DS_Store
+expo-env.d.ts
+*.tsbuildinfo
