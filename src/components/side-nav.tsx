@@ -2,10 +2,12 @@ import { Link, usePathname } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useSession } from '@/features/auth/session';
+import { useUnread } from '@/features/social/api';
 import { SIDEBAR } from '@/lib/use-layout';
 import { colors, radius, space } from '@/theme';
 
 import { Avatar } from './avatar';
+import { Badge } from './bell';
 import { Brand } from './brand';
 import { Icon, type IconName } from './icon';
 import { Txt } from './text';
@@ -14,6 +16,8 @@ const items = [
   { href: '/', label: 'Home', icon: 'home-outline', active: 'home' },
   { href: '/discover', label: 'Discover', icon: 'compass-outline', active: 'compass' },
   { href: '/search', label: 'Search', icon: 'magnify', active: 'magnify' },
+  { href: '/friends', label: 'Friends', icon: 'account-heart-outline', active: 'account-heart' },
+  { href: '/notifications', label: 'Notifications', icon: 'bell-outline', active: 'bell' },
   { href: '/groups', label: 'Groups', icon: 'account-group-outline', active: 'account-group' },
   { href: '/my-movies', label: 'My Movies', icon: 'bookmark-outline', active: 'bookmark' },
 ] as const satisfies readonly { href: string; label: string; icon: IconName; active: IconName }[];
@@ -22,6 +26,7 @@ const items = [
 export function SideNav() {
   const path = usePathname();
   const { profile } = useSession();
+  const unread = useUnread();
   return (
     <View role="navigation" aria-label="Main menu" style={styles.bar}>
       <View style={styles.brand}><Brand /></View>
@@ -31,10 +36,11 @@ export function SideNav() {
           const on = path === item.href || (item.href === '/discover' && path.startsWith('/genre'));
           return (
             <Link key={item.href} href={item.href} asChild>
-              <Pressable accessibilityRole="link" accessibilityLabel={item.label} aria-current={on ? 'page' : undefined}
+              <Pressable accessibilityRole="link" accessibilityLabel={item.href === '/notifications' && unread > 0 ? `${item.label}, ${unread} unread` : item.label} aria-current={on ? 'page' : undefined}
                 style={on ? styles.itemOn : styles.item}>
                 <Icon name={on ? item.active : item.icon} color={on ? colors.accentText : colors.muted} />
-                <Txt variant="label" tone={on ? 'text' : 'muted'}>{item.label}</Txt>
+                <Txt variant="label" tone={on ? 'text' : 'muted'} style={{ flex: 1 }}>{item.label}</Txt>
+                {item.href === '/notifications' && <Badge count={unread} />}
               </Pressable>
             </Link>
           );

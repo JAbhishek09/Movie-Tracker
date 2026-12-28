@@ -244,6 +244,86 @@ select t.refused($$select public.restore_viewings('[{"title":1}]')$$, 'no saves 
 select t.refused($$select public.set_my_services('IN', array[8])$$, 'no saves before the age check (services)');
 reset role;
 
+-- M3A: recommendations, notifications, blocking. A and B are friends, C is a stranger.
+create function t.n(j json) returns integer language sql as $$ select json_array_length(j) $$;
+grant execute on function t.n(json) to authenticated;
+set role anon;
+select t.sign_in(null);
+select t.refused('select * from public.' || x, 'signed out: cannot read ' || x) from unnest(array['recommendations', 'notifications', 'blocks']) x;
+select t.refused('select public.' || x, 'signed out: cannot call ' || x)
+  from unnest(array['my_recommendations()', 'my_notifications()', 'my_blocks()', 'person_page(''asha'')']) x;
+reset role;
+delete from public.library_entries; delete from public.viewings;
+set role authenticated;
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok((select n ->> 'kind' = 'friend_accepted' and n -> 'actor' ->> 'username' = 'bilal' from json_array_elements(public.my_notifications()) n), 'A is told that B accepted');
+select t.refused('select * from public.' || x, 'cannot read directly: ' || x) from unnest(array['recommendations', 'notifications', 'blocks']) x;
+select t.ok((public.send_recommendation(1, array['00000000-0000-0000-0000-00000000000b']::uuid[], ' Watch it ', array['story'])) ->> 'sent' = '1', 'A recommends a title to B');
+select t.ok((public.send_recommendation(1, array['00000000-0000-0000-0000-00000000000b']::uuid[])) ->> 'skipped' = '1', 'the same title is not sent twice while unanswered');
+select t.refused($$select public.send_recommendation(1, array['00000000-0000-0000-0000-00000000000c']::uuid[])$$, 'A cannot recommend to a stranger');
+select t.refused($$select public.send_recommendation(2, array['00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c']::uuid[])$$, 'one stranger in the list stops all of them');
+select t.refused($$select public.send_recommendation(2, array['00000000-0000-0000-0000-00000000000b']::uuid[], '', array['made_up'])$$, 'unknown reasons are refused');
+select t.refused($$select public.send_recommendation(2, array['00000000-0000-0000-0000-00000000000b']::uuid[], repeat('x', 201))$$, 'a note over 200 characters is refused');
+select t.ok(t.n(public.my_recommendations()) = 0, 'A does not have it in their own inbox');
+select t.sign_in('00000000-0000-0000-0000-00000000000c');
+select t.ok(t.n(public.my_recommendations()) = 0 and t.n(public.my_notifications()) = 0, 'C sees none of it');
+select t.refused('select public.answer_recommendation(1, ''dismiss'')', 'C cannot answer for B');
+select t.ok((select g ->> 'state' = 'none' and g ->> 'bio' is null and g ->> 'joinedAt' is null from public.person_page('bilal') g), 'a stranger sees only name, username and photo');
+select t.refused($$select public.send_recommendation(1, array['00000000-0000-0000-0000-00000000000a']::uuid[])$$, 'a stranger cannot recommend');
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select t.refused($$select public.person_page('chitra')$$, '"only me" people have no page');
+select t.ok((select r ->> 'status' = 'inbox' and r ->> 'note' = 'Watch it' and r -> 'sender' ->> 'username' = 'asha' from json_array_elements(public.my_recommendations()) r), 'B gets it with the note');
+select t.ok((select count(*) = 1 from json_array_elements(public.my_notifications()) n where n ->> 'kind' = 'recommendation' and n ->> 'readAt' is null), 'B gets a notification');
+select public.read_recommendations(1);
+select t.ok((select count(*) = 0 from json_array_elements(public.my_notifications()) n where n ->> 'kind' = 'recommendation' and n ->> 'readAt' is null), 'opening it marks the notification read');
+select public.answer_recommendation(1, 'dismiss');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok((select (g -> 'sent' -> 0 ->> 'watched') = 'false' and g::text not like '%dismiss%' from public.person_page('bilal') g)
+  and not exists (select 1 from json_array_elements(public.my_notifications()) n where n ->> 'kind' like 'recommendation%'), 'A is never told it was dismissed');
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select public.answer_recommendation(1, 'restore');
+select t.refused('select public.answer_recommendation(1, ''watched'')', 'cannot claim to have watched it without a viewing');
+select public.set_library(1, true);
+select t.ok((select r ->> 'status' = 'accepted' from json_array_elements(public.my_recommendations()) r), 'adding it to the watchlist anywhere accepts it');
+truncate receipt; insert into receipt select public.log_viewing(1, current_date);
+select t.ok((select r ->> 'status' = 'watched' from json_array_elements(public.my_recommendations()) r), 'watching it anywhere answers it');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 1 from json_array_elements(public.my_notifications()) n where n ->> 'kind' = 'recommendation_watched'), 'A is told that B watched it');
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select public.undo_viewing(r) from receipt;
+select t.ok((select r ->> 'status' = 'accepted' from json_array_elements(public.my_recommendations()) r), 'undo puts the recommendation back');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 0 from json_array_elements(public.my_notifications()) n where n ->> 'kind' = 'recommendation_watched'), 'undo takes the message back too');
+select public.log_episodes(2, '[{"season":4,"episode":1}]');
+select public.block_person('00000000-0000-0000-0000-00000000000b');
+select t.ok(not exists (select 1 from public.my_people()) and public.my_blocks() -> 0 -> 'person' ->> 'username' = 'bilal', 'blocking ends the friendship and lists the person');
+select t.ok((select count(*) = 0 from public.search_people('bilal')), 'A no longer finds B');
+select t.refused($$select public.person_page('bilal')$$, 'A cannot open B''s page');
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select t.ok(t.n(public.my_blocks()) = 0 and (select count(*) = 0 from public.search_people('asha')), 'B cannot find A, and is not told why');
+select t.refused($$select public.person_page('asha')$$, 'B cannot open A''s page');
+select t.refused($$select public.request_connection('00000000-0000-0000-0000-00000000000a')$$, 'B cannot send A a request');
+select t.refused($$select public.send_recommendation(2, array['00000000-0000-0000-0000-00000000000a']::uuid[])$$, 'B cannot recommend to A');
+select t.ok(t.n(public.my_recommendations()) = 0, 'recommendations between them are hidden');
+select public.unblock_person('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 0 from public.search_people('asha')), 'B cannot undo A''s block');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select public.unblock_person('00000000-0000-0000-0000-00000000000b');
+select t.ok((select state = 'none' from public.search_people('bilal')), 'unblocking does not bring the friendship back');
+select public.request_connection('00000000-0000-0000-0000-00000000000b');
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select t.ok((select count(*) = 1 from json_array_elements(public.my_notifications()) n where n ->> 'kind' = 'friend_request'), 'B is told about a new request');
+select public.remove_connection('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 0 from json_array_elements(public.my_notifications()) n where n ->> 'kind' = 'friend_request'), 'declining clears the notification');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 0 from json_array_elements(public.my_notifications()) n where n ->> 'kind' like 'friend%'), 'A is not told about the decline');
+do $$ begin for i in 1..28 loop perform public.request_connection('00000000-0000-0000-0000-00000000000b'); perform public.remove_connection('00000000-0000-0000-0000-00000000000b'); end loop; end $$;
+do $$ begin perform public.request_connection('00000000-0000-0000-0000-00000000000b'); perform t.ok(false, 'request limit'); exception when sqlstate 'P0429' then perform t.ok(true, 'cancelling requests does not reset the hourly limit'); end $$;
+select t.sign_in('00000000-0000-0000-0000-0000000000f1');
+select t.refused($$select public.block_person('00000000-0000-0000-0000-00000000000b')$$, 'nothing works before the age check (block)');
+select t.refused($$select public.person_page('bilal')$$, 'nothing works before the age check (pages)');
+reset role;
+
 -- Request limit
 set role service_role;
 select t.ok(public.use_tmdb_quota('00000000-0000-0000-0000-00000000000a', 2), 'call 1 of 2 passes');
@@ -257,4 +337,5 @@ select t.ok((select count(*) = 0 from public.profiles) and (select count(*) = 0 
   and (select count(*) = 0 from public.viewings) and (select count(*) = 0 from public.ratings)
   and (select count(*) = 0 from public.notes)
   and (select count(*) = 0 from public.lists) and (select count(*) = 0 from public.list_items) and (select count(*) = 0 from public.tags)
-  and (select count(*) = 0 from public.user_services), 'deleting an account removes its data');
+  and (select count(*) = 0 from public.user_services)
+  and (select count(*) = 0 from public.recommendations) and (select count(*) = 0 from public.notifications) and (select count(*) = 0 from public.blocks), 'deleting an account removes its data');

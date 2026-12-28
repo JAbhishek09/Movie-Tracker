@@ -1,6 +1,6 @@
 # M3 plan: Friends
 
-**Status: waiting for the owner's approval.**
+**Status: approved. M3A is built. M3B is next.**
 
 **Done when:** two friends can connect, recommend a title to each other, see it in an inbox, act on it, and see each other's verdicts. Either one can block the other.
 
@@ -72,9 +72,18 @@ Like M2, it ships in two parts. Each is tested and deployed before the next one 
 - Phone push notifications. Android needs a Firebase account and iPhone needs the paid Apple membership. Notifications inside the app come first.
 - Groups (M4). Reports to the owner, name and photo editing, account deletion (M5).
 
-## 6. Choices to confirm
+## 6. Changes made while building M3A
 
-| # | Question | Recommended | Other option |
+- **Home "See all"** opens the recommendations page. The Groups tab points to Friends until M4.
+- **Undoing "watched"** also takes back the message the sender got.
+- **Unblocking** shows older recommendations between the two people again, but not the friendship.
+- **Profiles of people who are not friends** show only name, username and photo.
+- **Invite links** (`/u/username`) are remembered on the device while someone signs up.
+- **New data** arrives within a minute while the app is open. There is no phone notification yet.
+
+## 7. Choices confirmed by the owner
+
+| # | Question | Chosen | Other option |
 | --- | --- | --- | --- |
 | 1 | Two parts? | M3A first, then M3B | All at once |
 | 2 | Verdicts already saved as "Friends" | Become visible to accepted friends when M3B goes live. The app has said so since M2 | Set all old ones to "Only me" |

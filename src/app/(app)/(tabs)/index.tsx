@@ -1,17 +1,39 @@
 import { Link, router } from 'expo-router';
-import { Pressable } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { IconButton } from '@/components/icon';
+import { Bell } from '@/components/bell';
+import { Button } from '@/components/button';
+import { Icon, IconButton, type IconName } from '@/components/icon';
+import { WatchingRow } from '@/components/library-rows';
+import { RecommendationCard } from '@/components/recommendations';
 import { Header, Screen } from '@/components/screen';
-import { Empty } from '@/components/state-view';
+import { ErrorState, Loading } from '@/components/state-view';
+import { Txt } from '@/components/text';
+import { TitleShelf } from '@/components/title-grid';
 import { useSession } from '@/features/auth/session';
-import { greeting } from '@/features/titles/format';
+import { today as getToday, useLibrary } from '@/features/library/api';
+import { isWatching } from '@/features/library/episodes';
+import { listOf } from '@/features/library/lists';
+import { usePeople, useRecommendations } from '@/features/social/api';
+import { greeting, plural } from '@/features/titles/format';
 import { useLayout } from '@/lib/use-layout';
+import { colors, radius, space } from '@/theme';
 
 export default function Home() {
   const { profile } = useSession();
   const { wide } = useLayout();
+  const library = useLibrary();
+  const recommendations = useRecommendations();
+  const people = usePeople();
+  const items = library.data ?? [];
+  const day = getToday();
+  const inbox = recommendations.data?.filter((r) => r.status === 'inbox') ?? [];
+  const watching = items.filter(isWatching).sort((a, b) => (b.lastEpisodeAt ?? '').localeCompare(a.lastEpisodeAt ?? ''));
+  const watchlist = listOf(items, 'watchlist', { kind: 'all', sort: 'recent', search: '' }, day).filter((item) => !isWatching(item));
+  const requests = people.data?.filter((p) => p.state === 'received').length ?? 0;
+  const noFriends = people.data?.every((p) => p.state !== 'friends') ?? false;
+
   return (
     <Screen
       inTabs
@@ -22,6 +44,7 @@ export default function Home() {
           subtitle="What are we watching next?"
           right={wide ? undefined : (
             <>
+              <Bell />
               <IconButton name="magnify" label="Search" onPress={() => router.push('/search')} />
               <Link href="/settings" asChild>
                 <Pressable accessibilityRole="button" accessibilityLabel="Settings"><Avatar path={profile?.photo_path} size={40} /></Pressable>
@@ -30,12 +53,76 @@ export default function Home() {
           )}
         />
       }>
-      <Empty
-        icon="movie-open-star-outline"
-        title="Nothing here yet"
-        body="Recommendations from friends and your group activity will show up here. Until then, find something to watch."
-        action={{ label: 'Discover movies', onPress: () => router.push('/discover') }}
-      />
+      {library.isPending ? <Loading /> : !library.data ? <ErrorState error={library.error} onRetry={() => void library.refetch()} /> : (
+        <>
+          {requests > 0 && <Prompt icon="account-heart-outline" title={plural(requests, 'friend request')} body="See who wants to connect." onPress={() => router.push('/friends')} />}
+          {inbox.length > 0 && (
+            <>
+              <Heading title="New recommendations" all="See all recommendations" onAll={() => router.push('/recommendations')} />
+              <View style={wide && styles.grid}>
+                {inbox.slice(0, wide ? 4 : 3).map((item) => (
+                  <View key={item.id} style={wide ? styles.half : { paddingBottom: space.md }}><RecommendationCard item={item} /></View>
+                ))}
+              </View>
+            </>
+          )}
+          {recommendations.isError && !recommendations.data && <Button kind="outline" icon="refresh" label="Could not load recommendations. Try again" onPress={() => void recommendations.refetch()} />}
+          {watching.length > 0 && (
+            <>
+              <Txt variant="heading">Continue watching</Txt>
+              {watching.slice(0, 3).map((item) => <WatchingRow key={item.id} item={item} today={day} />)}
+            </>
+          )}
+          {watchlist.length > 0 && (
+            <>
+              <Heading title="Your watchlist" all="See all watchlist" onAll={() => router.push('/my-movies?tab=watchlist')} />
+              <TitleShelf titles={watchlist.slice(0, 10)} cardWidth={112} />
+            </>
+          )}
+          {noFriends && <Prompt icon="account-plus-outline" title="Find your friends" body="Add people whose taste you trust, and swap recommendations." onPress={() => router.push('/friends')} />}
+          {watchlist.length + watching.length === 0 && (
+            <>
+              <Prompt icon="plus-circle-outline" title="Add your first title" body="Save something to watch, or mark a movie you have seen." onPress={() => router.push('/search?add=1')} />
+              <Prompt icon="compass-outline" title="Discover something new" body="Browse what is popular, or pick a genre." onPress={() => router.push('/discover')} />
+            </>
+          )}
+          {inbox.length === 0 && !noFriends && (recommendations.data?.length ?? 0) > 0 && (
+            <Button kind="outline" icon="inbox-outline" label="Your recommendations" onPress={() => router.push('/recommendations')} />
+          )}
+        </>
+      )}
     </Screen>
   );
 }
+
+function Heading({ title, all, onAll }: { title: string; all: string; onAll: () => void }) {
+  return (
+    <View style={styles.heading}>
+      <Txt variant="heading">{title}</Txt>
+      <Pressable accessibilityRole="button" accessibilityLabel={all} hitSlop={12} onPress={onAll}><Txt variant="label" tone="accentText">See all</Txt></Pressable>
+    </View>
+  );
+}
+
+function Prompt({ icon, title, body, onPress }: { icon: IconName; title: string; body: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => [styles.prompt, pressed && { opacity: 0.7 }]}>
+      <Icon name={icon} size={28} color={colors.accentText} />
+      <View style={{ flex: 1 }}>
+        <Txt variant="label">{title}</Txt>
+        <Txt variant="small" tone="muted">{body}</Txt>
+      </View>
+      <Icon name="chevron-right" color={colors.muted} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -6 },
+  half: { width: '50%', padding: 6 },
+  prompt: {
+    minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg,
+    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
+  },
+});

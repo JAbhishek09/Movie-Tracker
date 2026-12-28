@@ -9,8 +9,8 @@ export default function Groups() {
       <Empty
         icon="account-group-outline"
         title="No groups yet"
-        body="Private groups are coming in a later update. For now, explore something to watch."
-        action={{ label: 'Discover movies', onPress: () => router.push('/discover') }}
+        body="Private groups are coming in a later update. For now, swap recommendations with friends."
+        action={{ label: 'Your friends', onPress: () => router.push('/friends') }}
       />
     </Screen>
   );

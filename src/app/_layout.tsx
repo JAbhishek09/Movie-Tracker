@@ -8,6 +8,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import '@/global.css';
+// Reads an invite link at start, before signing in changes the address.
+import '@/features/social/invite';
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
