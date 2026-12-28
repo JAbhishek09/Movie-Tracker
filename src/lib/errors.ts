@@ -56,6 +56,8 @@ export function authMessage(error: unknown): string {
       return 'New sign-ups are closed right now.';
   }
   if (status === 429) return 'Too many tries. Wait a few minutes and try again.';
+  // The email service refused the login or is down. Signing up works again once the owner fixes it.
+  if (/error sending .*email/i.test((error as { message?: string } | null)?.message ?? '')) return 'We could not send your code right now. Please try again later.';
   return problemOf(error) === 'offline'
     ? 'No connection. Check your internet and try again.'
     : 'Something went wrong. Please try again.';

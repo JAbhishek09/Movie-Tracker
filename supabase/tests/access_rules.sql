@@ -401,6 +401,127 @@ select t.refused($$select public.add_comment('00000000-0000-0000-0000-0000000000
 select t.refused($$select public.like_review('00000000-0000-0000-0000-00000000000a', 1, true)$$, 'nothing works before the age check (likes)');
 reset role;
 
+-- M4: groups. A owns the group. B joins by link and G by invitation, and both are friends of A. C is a stranger.
+delete from public.connections; delete from public.blocks; delete from public.ratings; delete from public.viewings; delete from public.notifications; delete from private.actions;
+insert into public.connections (requester, addressee, status) values
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b', 'accepted'),
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a9', 'accepted');
+delete from public.notifications;
+create temp table grp (id bigint, code text, old_code text); grant all on grp to authenticated; insert into grp default values;
+create function t.kinds(g bigint) returns text language sql as $$
+  select coalesce(string_agg(e ->> 'kind' || ':' || (e -> 'person' ->> 'username'), ',' order by e ->> 'kind', e -> 'person' ->> 'username'), '') from json_array_elements(public.group_page(g) -> 'activity') e $$;
+grant execute on function t.kinds(bigint) to authenticated;
+set role anon;
+select t.sign_in(null);
+select t.refused('select * from public.' || x, 'signed out: cannot read ' || x)
+  from unnest(array['groups', 'group_members', 'group_links', 'group_invites', 'group_bans', 'group_titles', 'group_posts']) x;
+select t.refused('select public.' || x, 'signed out: cannot call ' || x) from unnest(array['my_groups()', 'group_page(1)', 'group_preview(''x'')', 'group_highlights()']) x;
+reset role;
+set role authenticated;
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.refused($$select public.save_group('  ')$$, 'a group needs a name');
+select t.refused($$select public.save_group('x', '', 'popcorn', '00000000-0000-0000-0000-00000000000b/x.jpg')$$, 'someone else''s photo is refused');
+update grp set id = public.save_group(' Movie Night ', 'Fridays');
+update grp set code = public.group_page(id) ->> 'code';
+select t.ok((select char_length(code) = 32 from grp), 'a new group has a long random link');
+select t.refused('select * from public.' || x, 'members cannot read directly: ' || x)
+  from unnest(array['groups', 'group_members', 'group_links', 'group_titles']) x;
+select public.log_viewing(2, current_date);
+select t.ok(public.add_to_group(id, 2) and not public.add_to_group(id, 2), 'a title is shared once') from grp;
+select t.ok(t.kinds(id) = 'added:asha,created:asha', 'what A watched before sharing stays private') from grp;
+-- strangers
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select t.refused('select public.group_page(id) from grp', 'a friend who is not a member cannot open the group');
+select t.refused('select public.add_to_group(id, 1) from grp', 'or add titles');
+select t.refused('select public.invite_to_group(id, array[''00000000-0000-0000-0000-00000000000a'']::uuid[]) from grp', 'or invite');
+select t.ok(public.group_preview('wrong') is null, 'a wrong link shows nothing');
+select t.ok((select g -> 'group' ->> 'name' = 'Movie Night' and g -> 'owner' ->> 'username' = 'asha' and not (g ->> 'member')::boolean and g::text not like '%Breaking%'
+  from grp, public.group_preview(code) g), 'the right link shows only the name, picture, owner and size');
+select public.join_group(code) from grp; select public.join_group(code) from grp;
+select t.ok((select json_array_length(public.group_page(id) -> 'members') = 2 from grp), 'B joins once');
+select public.log_viewing(2, current_date - 3, 'home', 'must_watch', 5, '', false, 'only_me');
+select t.ok(t.kinds(id) = 'added:asha,created:asha,joined:bilal,rated:bilal,watched:bilal', 'B sees their own private verdict') from grp;
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok(t.kinds(id) = 'added:asha,created:asha,joined:bilal,watched:bilal', 'A sees that B watched it, but not the "Only me" verdict') from grp;
+select t.ok((select n ->> 'kind' = 'group_joined' and n -> 'group' ->> 'name' = 'Movie Night' from json_array_elements(public.my_notifications()) n), 'the owner is told who joined');
+select t.ok((select public.invite_to_group(id, array['00000000-0000-0000-0000-0000000000a9', '00000000-0000-0000-0000-00000000000b']::uuid[]) = 1 from grp), 'inviting skips members');
+select t.refused('select public.invite_to_group(id, array[''00000000-0000-0000-0000-00000000000c'']::uuid[]) from grp', 'a stranger cannot be invited');
+select t.sign_in('00000000-0000-0000-0000-0000000000a9');
+select t.refused('select public.group_page(id) from grp', 'an invited person cannot look inside yet');
+select t.ok(public.my_groups() -> 'invites' -> 0 -> 'by' ->> 'username' = 'asha', 'G sees who invited them');
+select public.answer_group_invite(id, true) from grp;
+select t.refused('select public.answer_group_invite(id, true) from grp', 'an invitation works once');
+select public.add_to_group(id, 1) from grp;
+select public.save_rating(1, 'worth_it', 4, '', false, 'friends');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok(t.kinds(id) like '%rated:gita%', 'a friend in the group sees a "Friends" verdict') from grp;
+select t.ok((select n ->> 'kind' = 'group_titles' and (n ->> 'amount')::int = 1 from json_array_elements(public.my_notifications()) n where n ->> 'kind' = 'group_titles'), 'members are told about a new title');
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select t.ok(t.kinds(id) not like '%rated:gita%' and t.kinds(id) like '%added:gita%', 'a member who is not a friend does not see the verdict') from grp;
+select t.refused('select public.remove_from_group(id, 1) from grp', 'B cannot remove what G added');
+select t.refused('select public.save_group(''Mine'', '''', ''popcorn'', null, id) from grp', 'a member cannot edit the group');
+select t.refused('select public.set_group_link(id, ''new'') from grp', 'or change the link');
+select t.refused('select public.remove_group_member(id, ''00000000-0000-0000-0000-0000000000a9'') from grp', 'or remove someone');
+select t.refused('select public.transfer_group(id, ''00000000-0000-0000-0000-00000000000b'') from grp', 'or take over');
+select t.refused('select public.delete_group(id, ''Movie Night'') from grp', 'or delete it');
+select public.recommend_to_group(id, 1, 'So good', array['story']) from grp;
+select t.ok(t.kinds(id) like '%recommended:bilal%', 'B recommends a title to the group') from grp;
+select public.block_person('00000000-0000-0000-0000-0000000000a9');
+select t.ok(t.kinds(id) not like '%gita%' and (select e -> 'addedBy' is null or e ->> 'addedBy' is null from json_array_elements(public.group_page(id) -> 'titles') e where e -> 'title' ->> 'name' = 'Inception'), 'someone you blocked disappears from the group''s activity') from grp;
+select t.sign_in('00000000-0000-0000-0000-0000000000a9');
+select t.ok(t.kinds(id) not like '%bilal%', 'and does not see yours') from grp;
+select t.ok((select json_array_length(h -> 'activity') > 0 and json_array_length(h -> 'picks') = 1 and h::text not like '%bilal%' from public.group_highlights() h), 'Home and Discover follow the same rules');
+select t.refused('select public.remove_from_group(id, 2) from grp', 'G cannot remove what A added');
+select public.leave_group(id) from grp;
+select t.refused('select public.group_page(id) from grp', 'after leaving, G cannot open the group');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok((select json_array_length(public.group_page(id) -> 'titles') = 2 and t.kinds(id) not like '%watched:gita%' and t.kinds(id) like '%added:gita%' from grp), 'what G shared stays, what G watched does not');
+select t.refused('select public.leave_group(id) from grp', 'the owner cannot leave without handing over');
+update grp set old_code = code; select public.set_group_link(id, 'new') from grp; update grp set code = public.group_page(id) ->> 'code';
+select public.remove_group_member(id, '00000000-0000-0000-0000-00000000000b') from grp;
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select t.refused('select public.group_page(id) from grp', 'a removed member loses access at once');
+select t.ok(public.group_preview(code) is null and public.group_preview(old_code) is null, 'neither the new link nor the old one works for them') from grp;
+select t.refused('select public.join_group(code) from grp', 'they cannot join again');
+select t.sign_in('00000000-0000-0000-0000-0000000000a9');
+select t.refused('select public.join_group(old_code) from grp', 'the old link stopped working for everyone');
+select public.join_group(code) from grp;
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select public.invite_to_group(id, array['00000000-0000-0000-0000-00000000000b']::uuid[]) from grp;
+select public.set_group_link(id, 'off') from grp;
+select t.ok(public.group_page(id) ->> 'code' is null, 'the link can be turned off') from grp;
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select public.answer_group_invite(id, true) from grp;
+select t.ok(json_array_length(public.group_page(id) -> 'members') = 3, 'the owner can invite a removed person back') from grp;
+select t.sign_in('00000000-0000-0000-0000-00000000000c');
+select t.refused('select public.join_group(code) from grp', 'a link that is off does not work');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select public.transfer_group(id, '00000000-0000-0000-0000-00000000000b') from grp;
+select t.ok(public.group_page(id) ->> 'role' = 'member', 'after handing over, A is a member') from grp;
+select t.refused('select public.transfer_group(id, ''00000000-0000-0000-0000-00000000000a'') from grp', 'and cannot take it back');
+reset role;
+select t.ok((select count(*) = 1 from public.group_members, grp where group_id = grp.id and role = 'owner'), 'there is exactly one owner');
+select t.refused('update public.group_members set role = ''owner''', 'the database refuses a second owner');
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000a8');
+update public.profiles set name = 'Omar', username = 'omar', adult_confirmed_at = now(), onboarding_step = 'done' where id = '00000000-0000-0000-0000-0000000000a8';
+update public.group_members set role = 'member' where user_id = '00000000-0000-0000-0000-00000000000b';
+insert into public.group_members (group_id, user_id, role) select id, '00000000-0000-0000-0000-0000000000a8', 'owner' from grp;
+delete from auth.users where id = '00000000-0000-0000-0000-0000000000a8';
+select t.ok((select user_id = '00000000-0000-0000-0000-00000000000a' from public.group_members, grp where group_id = grp.id and role = 'owner'), 'when the owner''s account goes, the longest-standing member takes over');
+set role authenticated;
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.refused('select public.delete_group(id, ''Wrong'') from grp', 'deleting needs the exact name');
+select public.delete_group(id, 'movie night') from grp;
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select t.ok(json_array_length(public.my_groups() -> 'groups') = 0 and not exists (select 1 from json_array_elements(public.my_notifications()) n where n ->> 'kind' like 'group%'), 'a deleted group is gone for everyone');
+do $$ begin for i in 1..27 loop perform public.group_preview('guess' || i); end loop; perform public.group_preview('x'); perform public.group_preview('x'); perform t.ok(false, 'guess limit');
+  exception when sqlstate 'P0429' then perform t.ok(true, 'guessing links is slowed down'); end $$;
+select t.sign_in('00000000-0000-0000-0000-0000000000f1');
+select t.refused($$select public.save_group('x')$$, 'nothing works before the age check (groups)');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select public.save_group('Alone');
+reset role;
+
 -- Request limit
 set role service_role;
 select t.ok(public.use_tmdb_quota('00000000-0000-0000-0000-00000000000a', 2), 'call 1 of 2 passes');
@@ -416,4 +537,5 @@ select t.ok((select count(*) = 0 from public.profiles) and (select count(*) = 0 
   and (select count(*) = 0 from public.lists) and (select count(*) = 0 from public.list_items) and (select count(*) = 0 from public.tags)
   and (select count(*) = 0 from public.user_services)
   and (select count(*) = 0 from public.recommendations) and (select count(*) = 0 from public.notifications) and (select count(*) = 0 from public.blocks)
-  and (select count(*) = 0 from public.likes) and (select count(*) = 0 from public.comments), 'deleting an account removes its data');
+  and (select count(*) = 0 from public.likes) and (select count(*) = 0 from public.comments)
+  and (select count(*) = 0 from public.groups) and (select count(*) = 0 from public.group_members), 'deleting an account removes its data');

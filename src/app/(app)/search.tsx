@@ -13,6 +13,7 @@ import { Txt } from '@/components/text';
 import { PersonRow, TitleRow } from '@/components/titles';
 import { useSession } from '@/features/auth/session';
 import { useSheet } from '@/features/library/sheets';
+import { useGroupActions, useMyGroups } from '@/features/groups/api';
 import { useListActions, useLists } from '@/features/lists/api';
 import { usePeople } from '@/features/social/api';
 import { joinPages, type SearchTab, type Summary, useSearch } from '@/features/titles/api';
@@ -32,12 +33,15 @@ const tabs: { value: SearchTab; label: string }[] = [
 export default function Search() {
   // The Add button opens this page with ?add=1. Tapping a title then offers what to do with it.
   // From a list, ?list=ID makes a tap add the title to it or take it out.
-  const params = useLocalSearchParams<{ add?: string; list?: string; to?: string }>();
+  const params = useLocalSearchParams<{ add?: string; list?: string; to?: string; group?: string }>();
   const adding = params.add === '1';
   // From a friend's page, ?to=ID makes a tap recommend the title to them.
   const friend = usePeople().data?.find((p) => p.id === params.to && p.state === 'friends');
   const list = useLists().data?.find((l) => String(l.id) === params.list);
   const lists = useListActions();
+  // From a group, ?group=ID makes a tap share the title there.
+  const group = useMyGroups().data?.groups.find((g) => String(g.group.id) === params.group);
+  const { add: addToGroup } = useGroupActions();
   const toast = useToast();
   const toggle = async (title: Summary) => {
     const item = list?.items.find((i) => i.title.id === title.id);
@@ -73,8 +77,8 @@ export default function Search() {
       }>
       {query === '' ? (
         recent.length === 0 ? (
-          <Empty icon="movie-search-outline" title={list ? `Add to “${list.name}”` : friend ? `Recommend to ${friend.name}` : adding ? 'Add a title' : 'Search everything'}
-            body={list ? 'Find a movie or show, then tap it to add it. Tap again to take it out.' : friend ? 'Find a movie or show, then tap it.' : adding ? 'Find a movie or show, then add it to your watchlist or mark it watched.' : 'Look up a movie, a TV show, an actor or a director.'} />
+          <Empty icon="movie-search-outline" title={list ? `Add to “${list.name}”` : group ? `Add to ${group.group.name}` : friend ? `Recommend to ${friend.name}` : adding ? 'Add a title' : 'Search everything'}
+            body={list ? 'Find a movie or show, then tap it to add it. Tap again to take it out.' : group ? 'Find a movie or show, then tap it to share it with the group.' : friend ? 'Find a movie or show, then tap it.' : adding ? 'Find a movie or show, then add it to your watchlist or mark it watched.' : 'Look up a movie, a TV show, an actor or a director.'} />
         ) : (
           <View style={styles.column}>
             <View style={styles.recentHead}>
@@ -97,8 +101,9 @@ export default function Search() {
               query={results}
               items={joinPages(results.data?.pages)}
               renderItem={(item) => ('type' in item ? (
-                <TitleRow title={item} onPress={list ? () => void toggle(item) : friend ? () => open({ kind: 'recommend', title: item, to: friend.id }) : adding ? () => open({ kind: 'actions', title: item }) : undefined}
-                  extra={list?.items.some((i) => i.title.id === item.id) ? <Txt variant="small" tone="success">In “{list.name}”</Txt> : undefined} onMenu={() => open({ kind: 'actions', title: item })} />
+                <TitleRow title={item} onPress={list ? () => void toggle(item) : group ? () => void addToGroup(group.group, item) : friend ? () => open({ kind: 'recommend', title: item, to: friend.id }) : adding ? () => open({ kind: 'actions', title: item }) : undefined}
+                  extra={list?.items.some((i) => i.title.id === item.id) ? <Txt variant="small" tone="success">In “{list.name}”</Txt>
+                    : group?.titleIds.includes(item.id) ? <Txt variant="small" tone="success">Already shared</Txt> : undefined} onMenu={() => open({ kind: 'actions', title: item })} />
               ) : <PersonRow person={item} />)}
               header={people.length > 0 ? (
                 <View style={styles.people}>{people.map((person) => <PersonRow key={person.id} person={person} />)}</View>

@@ -83,7 +83,10 @@ export function MyRecord({ title }: { title: Summary }) {
       ) : (
         <Button kind="outline" icon="note-plus-outline" label="Add a private note" onPress={() => open({ kind: 'note', title })} />
       )}
-      <Button kind="outline" icon="playlist-plus" label="Add to a list" onPress={() => open({ kind: 'lists', title })} />
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <View style={{ flex: 1 }}><Button kind="outline" icon="playlist-plus" label="Add to a list" onPress={() => open({ kind: 'lists', title })} /></View>
+        <View style={{ flex: 1 }}><Button kind="outline" icon="account-group-outline" label="Add to a group" onPress={() => open({ kind: 'groups', title })} /></View>
+      </View>
       {totals && (
         <View style={styles.card}>
           <Txt variant="heading">Everyone’s verdict</Txt>

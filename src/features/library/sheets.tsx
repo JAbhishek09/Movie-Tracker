@@ -10,6 +10,7 @@ import { Sheet } from '@/components/sheet';
 import { Txt } from '@/components/text';
 import { StarPicker, VerdictPicker } from '@/components/verdict';
 import { toPastDate } from '@/features/auth/validation';
+import { PickGroupsSheet } from '@/features/groups/sheets';
 import { PickListsSheet } from '@/features/lists/sheets';
 import { RecommendSheet } from '@/features/social/recommend-sheet';
 import { type Summary, useTitle } from '@/features/titles/api';
@@ -24,7 +25,7 @@ import { daysAgo } from './lists';
 import type { DiaryEntry, Place, RatingInput, ViewingInput, Visibility } from './types';
 
 type Open =
-  | { kind: 'actions' | 'watch' | 'rate' | 'note' | 'lists'; title: Summary }
+  | { kind: 'actions' | 'watch' | 'rate' | 'note' | 'lists' | 'groups'; title: Summary }
   | { kind: 'recommend'; title: Summary; to?: string }
   | { kind: 'entry'; entry: DiaryEntry };
 
@@ -43,6 +44,7 @@ export function SheetProvider({ children }: { children: ReactNode }) {
       {open?.kind === 'rate' && <RateSheet title={open.title} onClose={close} />}
       {open?.kind === 'note' && <NoteSheet title={open.title} onClose={close} />}
       {open?.kind === 'recommend' && <RecommendSheet title={open.title} to={open.to} onClose={close} />}
+      {open?.kind === 'groups' && <PickGroupsSheet title={open.title} onClose={close} />}
       {open?.kind === 'lists' && <PickListsSheet title={open.title} onClose={close} />}
       {open?.kind === 'entry' && <EntrySheet entry={open.entry} onClose={close} />}
     </SheetContext>
@@ -77,6 +79,7 @@ function ActionsSheet({ title, onClose }: { title: Summary; onClose: () => void 
           ? row('heart', 'Remove from Favorites', then(() => void setFavorite(title, false)), true)
           : row('heart-outline', 'Add to Favorites', then(() => void setFavorite(title, true)))}
         {row('send-outline', 'Recommend to a friend', () => open({ kind: 'recommend', title }))}
+        {row('account-group-outline', 'Add to a group', () => open({ kind: 'groups', title }))}
         {row('playlist-plus', 'Add to a list', () => open({ kind: 'lists', title }))}
         {item?.verdict && row('pencil-outline', 'Edit verdict', () => open({ kind: 'rate', title }))}
         {row('information-outline', 'See details', then(() =>
