@@ -30,7 +30,7 @@ export const problemText: Record<Problem, { title: string; body: string }> = {
   server: { title: 'Something went wrong', body: 'The problem is on our side. Please try again.' },
 };
 
-/** Messages for login forms. They never reveal whether an email is registered. */
+/** Messages for login forms. Only sign-up with email codes off can reveal that an email is registered. */
 export function authMessage(error: unknown): string {
   const { code = '', status } = (error ?? {}) as { code?: string; status?: number };
   switch (code) {
@@ -44,6 +44,11 @@ export function authMessage(error: unknown): string {
       return 'Choose a password you have not used here before.';
     case 'weak_password':
       return 'That password is too weak. Follow the rules below.';
+    case 'user_already_exists':
+    case 'email_exists':
+      return 'This email already has an account. Log in instead.';
+    case 'email_address_not_authorized':
+      return 'We cannot send a code to this email yet.';
     case 'over_email_send_rate_limit':
     case 'over_request_rate_limit':
       return 'Too many tries. Wait a few minutes and try again.';

@@ -55,11 +55,13 @@ To open it in a browser instead, press `w` in the terminal. Above 900px wide it 
 
 Supabase's built-in email is only for testing: it sends very few messages, and only to your own team.
 
-1. Create an account with an email sending service and get its SMTP details.
-2. Enter them in Supabase under **Authentication > SMTP settings**.
+1. Get SMTP details from an email sending service. With no domain of your own, a separate Gmail account is enough for a small test:
+   - Turn on 2-Step Verification for it, then create an app password at https://myaccount.google.com/apppasswords
+   - Host `smtp.gmail.com`, port `465`, username and sender email are the Gmail address, password is the app password
+2. Enter them in Supabase under **Authentication > SMTP settings**. Never put them in `.env` or in the code.
 3. Under **Authentication > Email templates**, paste `supabase/templates/confirm-signup.html` into **Confirm signup** and `reset-password.html` into **Reset password**.
 4. In the Email provider settings, set the code length to 6 and expiry to 600 seconds.
-5. Turn **Confirm email** back on, and set `EXPO_PUBLIC_EMAIL_CODES=true` in `.env`.
+5. Turn **Confirm email** back on, set `EXPO_PUBLIC_EMAIL_CODES=true` in `.env`, then deploy the website again and rebuild the Android app (parts 7 and 8).
 
 ## 6. Google login (optional)
 

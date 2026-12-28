@@ -1,6 +1,6 @@
 # M2 plan: My Movies
 
-**Status: M2A is live. M2B is built.**
+**Status: live.**
 
 **Done when:** a user can save a movie, mark it watched with a verdict, find it in their diary, follow a TV show episode by episode, and see where to watch it in India.
 
