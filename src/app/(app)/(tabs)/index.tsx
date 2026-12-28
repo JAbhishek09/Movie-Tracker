@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { Bell } from '@/components/bell';
 import { Button } from '@/components/button';
+import { EventRow } from '@/components/groups';
 import { Icon, IconButton, type IconName } from '@/components/icon';
 import { WatchingRow } from '@/components/library-rows';
 import { RecommendationCard } from '@/components/recommendations';
@@ -12,6 +13,7 @@ import { ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
 import { TitleShelf } from '@/components/title-grid';
 import { useSession } from '@/features/auth/session';
+import { useHighlights } from '@/features/groups/api';
 import { today as getToday, useLibrary } from '@/features/library/api';
 import { isWatching } from '@/features/library/episodes';
 import { listOf } from '@/features/library/lists';
@@ -26,6 +28,7 @@ export default function Home() {
   const library = useLibrary();
   const recommendations = useRecommendations();
   const people = usePeople();
+  const groupNews = useHighlights().data?.activity ?? [];
   const items = library.data ?? [];
   const day = getToday();
   const inbox = recommendations.data?.filter((r) => r.status === 'inbox') ?? [];
@@ -67,6 +70,12 @@ export default function Home() {
             </>
           )}
           {recommendations.isError && !recommendations.data && <Button kind="outline" icon="refresh" label="Could not load recommendations. Try again" onPress={() => void recommendations.refetch()} />}
+          {groupNews.length > 0 && (
+            <>
+              <Heading title="From your groups" all="See all groups" onAll={() => router.push('/groups')} />
+              <View style={styles.news}>{groupNews.map((event) => <EventRow key={`${event.group.id}-${event.kind}-${event.person.id}-${event.title?.id}`} event={event} where={event.group} />)}</View>
+            </>
+          )}
           {watching.length > 0 && (
             <>
               <Txt variant="heading">Continue watching</Txt>
@@ -121,6 +130,7 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -6 },
   half: { width: '50%', padding: 6 },
+  news: { paddingHorizontal: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   prompt: {
     minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg,
     borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,

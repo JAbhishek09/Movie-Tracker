@@ -9,8 +9,10 @@ export type Recommendation = {
   status: RecommendationStatus; createdAt: string; readAt: string | null;
 };
 export type Notice = {
-  id: number; kind: 'friend_request' | 'friend_accepted' | 'recommendation' | 'recommendation_watched' | 'review_liked' | 'review_commented' | 'review_replied';
-  actor: Person; title: Summary | null; recommendationId: number | null; author: string | null; createdAt: string; readAt: string | null;
+  id: number; kind: 'friend_request' | 'friend_accepted' | 'recommendation' | 'recommendation_watched' | 'review_liked' | 'review_commented' | 'review_replied'
+    | 'group_invite' | 'group_joined' | 'group_titles' | 'group_recommended' | 'group_owner';
+  actor: Person; title: Summary | null; recommendationId: number | null; author: string | null;
+  group: { id: number; name: string } | null; amount: number; createdAt: string; readAt: string | null;
 };
 export type PersonPage = {
   person: Person; state: PersonState | 'me'; bio: string | null; joinedAt: string | null; friendsSince: string | null;
@@ -40,6 +42,7 @@ export const sendersOf = (all: Recommendation[], titleId: number) =>
 
 export function noticeText(notice: Notice) {
   const title = notice.title?.name ?? 'a title';
+  const group = notice.group?.name ?? 'a group';
   switch (notice.kind) {
     case 'friend_request': return `${notice.actor.name} wants to be friends`;
     case 'friend_accepted': return `${notice.actor.name} accepted your friend request`;
@@ -48,5 +51,10 @@ export function noticeText(notice: Notice) {
     case 'review_liked': return `${notice.actor.name} liked your review of ${title}`;
     case 'review_commented': return `${notice.actor.name} commented on your review of ${title}`;
     case 'review_replied': return `${notice.actor.name} replied on their review of ${title}`;
+    case 'group_invite': return `${notice.actor.name} invited you to ${group}`;
+    case 'group_joined': return `${notice.actor.name} joined ${group}`;
+    case 'group_titles': return notice.amount > 1 ? `${notice.amount} new titles in ${group}` : `${notice.actor.name} added ${title} to ${group}`;
+    case 'group_recommended': return `${notice.actor.name} recommended ${title} to ${group}`;
+    case 'group_owner': return `You are now the owner of ${group}`;
   }
 }

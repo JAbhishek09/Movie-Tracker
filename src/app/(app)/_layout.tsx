@@ -16,8 +16,8 @@ export default function Layout() {
   const path = usePathname();
   useEffect(() => {
     // Someone who came from an invite link and had to sign up first.
-    void takeInvite().then((username) => {
-      if (username && !path.startsWith('/u/')) router.push({ pathname: '/u/[username]', params: { username } });
+    void takeInvite().then((page) => {
+      if (page && !path.startsWith('/u/') && !path.startsWith('/join/')) router.push(page);
     });
     // Once, when the app opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -2,7 +2,7 @@
 
 A private app for tracking movies and TV and recommending them to friends.
 
-Status: M1, M2 and M3A are live at https://kyadekhu.expo.app (friends-only test). M3B (friends' verdicts, likes, comments, shared lists) is built. Next is M4: groups.
+Status: M1, M2 and M3 are live at https://kyadekhu.expo.app (friends-only test). M4 (private groups) is built. Next is M5: reporting, settings, data export, account deletion and store preparation.
 
 **Start here: [docs/SETUP.md](docs/SETUP.md)**
 
@@ -18,6 +18,7 @@ Status: M1, M2 and M3A are live at https://kyadekhu.expo.app (friends-only test)
 - [M1 plan and what changed](docs/M1-PLAN.md)
 - [M2 plan](docs/M2-PLAN.md)
 - [M3 plan](docs/M3-PLAN.md)
+- [M4 plan](docs/M4-PLAN.md)
 
 `supabase/tests` holds the database access tests. On an empty Postgres database, run `stub_supabase.sql`, then the migration, then `access_rules.sql`. Never run `stub_supabase.sql` on a real Supabase project.
 

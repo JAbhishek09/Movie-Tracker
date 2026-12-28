@@ -1,6 +1,6 @@
 # M3 plan: Friends
 
-**Status: approved. M3A is live. M3B is built.**
+**Status: live.**
 
 **Done when:** two friends can connect, recommend a title to each other, see it in an inbox, act on it, and see each other's verdicts. Either one can block the other.
 

@@ -7,6 +7,7 @@ import { Header, Screen } from '@/components/screen';
 import { ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
 import { TitleShelf } from '@/components/title-grid';
+import { useHighlights } from '@/features/groups/api';
 import { genres } from '@/features/onboarding/genres';
 import { useTrending } from '@/features/titles/api';
 import { useLayout } from '@/lib/use-layout';
@@ -14,6 +15,7 @@ import { colors, radius, space } from '@/theme';
 
 export default function Discover() {
   const trending = useTrending();
+  const picks = useHighlights().data?.picks ?? [];
   const { wide } = useLayout();
   return (
     <Screen inTabs layout="page" header={<Header title="Discover" subtitle="Find your next movie or show" />}>
@@ -21,6 +23,12 @@ export default function Discover() {
         <Icon name="magnify" color={colors.muted} />
         <Txt tone="muted" numberOfLines={1} style={{ flex: 1 }}>Search movies, actors, directors…</Txt>
       </Pressable>
+      {picks.length > 0 && (
+        <>
+          <Txt variant="heading">Popular in your groups</Txt>
+          <TitleShelf titles={picks} cardWidth={132} />
+        </>
+      )}
       <Txt variant="heading">Trending this week</Txt>
       {trending.isPending ? <Loading /> : trending.isError ? (
         <ErrorState error={trending.error} onRetry={() => void trending.refetch()} />
