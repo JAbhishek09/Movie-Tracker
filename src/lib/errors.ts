@@ -1,4 +1,4 @@
-export type Problem = 'offline' | 'not_found' | 'signed_out' | 'not_configured' | 'too_many' | 'server';
+export type Problem = 'offline' | 'not_found' | 'signed_out' | 'not_configured' | 'too_many' | 'words' | 'login_again' | 'server';
 
 export class AppError extends Error {
   constructor(public problem: Problem) {
@@ -14,6 +14,8 @@ export function problemOf(error: unknown): Problem {
   if (status === 0) return 'offline';
   if (status === 401 || code === 'PGRST301' || code === 'PGRST303') return 'signed_out';
   if (status === 429 || code === 'P0429') return 'too_many';
+  if (code === 'P0422') return 'words';
+  if (code === 'P0401') return 'login_again';
   if (status === 404 || code === 'P0002') return 'not_found';
   return 'server';
 }
@@ -27,6 +29,8 @@ export const problemText: Record<Problem, { title: string; body: string }> = {
     body: 'Add the TMDB token to Supabase. The steps are in docs/SETUP.md.',
   },
   too_many: { title: 'Slow down a little', body: 'Too many requests. Wait a minute and try again.' },
+  words: { title: 'Please change the wording', body: 'It has a word that is not allowed here. Change it and try again.' },
+  login_again: { title: 'Log in again first', body: 'Log out, log in, and try again within 10 minutes.' },
   server: { title: 'Something went wrong', body: 'The problem is on our side. Please try again.' },
 };
 
@@ -61,4 +65,11 @@ export function authMessage(error: unknown): string {
   return problemOf(error) === 'offline'
     ? 'No connection. Check your internet and try again.'
     : 'Something went wrong. Please try again.';
+}
+
+/** For forms that ask for the current password and then do something else. */
+export function currentPasswordMessage(error: unknown): string {
+  if ((error as { code?: string } | null)?.code === 'invalid_credentials') return 'That password is not right.';
+  const problem = problemOf(error);
+  return problem === 'server' && (error as { code?: string } | null)?.code ? authMessage(error) : problemText[problem].body;
 }

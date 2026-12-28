@@ -1,8 +1,8 @@
-# Movie Tracker
+# Kya Dekhu
 
 A private app for tracking movies and TV and recommending them to friends.
 
-Status: M1, M2 and M3 are live at https://kyadekhu.expo.app (friends-only test). M4 (private groups) is built. Next is M5: reporting, settings, data export, account deletion and store preparation.
+Status: M1 to M4 are live at https://kyadekhu.expo.app (friends-only test). M5 (reports, settings, data download, account deletion and store preparation) is built. Next is Google Play's closed test, then M6: upcoming calendar, stats, year recap and Letterboxd import.
 
 **Start here: [docs/SETUP.md](docs/SETUP.md)**
 
@@ -19,6 +19,8 @@ Status: M1, M2 and M3 are live at https://kyadekhu.expo.app (friends-only test).
 - [M2 plan](docs/M2-PLAN.md)
 - [M3 plan](docs/M3-PLAN.md)
 - [M4 plan](docs/M4-PLAN.md)
+- [M5 plan](docs/M5-PLAN.md)
+- [Google Play guide](docs/STORE.md)
 
 `supabase/tests` holds the database access tests. On an empty Postgres database, run `stub_supabase.sql`, then the migration, then `access_rules.sql`. Never run `stub_supabase.sql` on a real Supabase project.
 

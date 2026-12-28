@@ -80,7 +80,7 @@ export async function confirmAdult(userId: string, birthDate: string): Promise<b
 
 export async function saveProfile(
   userId: string,
-  changes: Partial<Pick<Profile, 'name' | 'username' | 'photo_path' | 'onboarding_step'>>,
+  changes: Partial<Pick<Profile, 'name' | 'username' | 'photo_path' | 'onboarding_step' | 'bio' | 'visibility'>>,
 ) {
   const { error } = await supabase.from('profiles').update(changes).eq('id', userId);
   if (error) throw error;

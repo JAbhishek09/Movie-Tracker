@@ -1,6 +1,6 @@
 {
-  "name": "Movie Tracker",
-  "short_name": "Movie Tracker",
+  "name": "Kya Dekhu",
+  "short_name": "Kya Dekhu",
   "id": "/",
   "start_url": "/",
   "display": "standalone",

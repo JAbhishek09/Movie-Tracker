@@ -59,14 +59,14 @@ Supabase's built-in email is only for testing: it sends very few messages, and o
    - Turn on 2-Step Verification for it, then create an app password at https://myaccount.google.com/apppasswords
    - Host `smtp.gmail.com`, port `465`, username and sender email are the Gmail address, password is the app password
 2. Enter them in Supabase under **Authentication > SMTP settings**. Never put them in `.env` or in the code.
-3. Under **Authentication > Email templates**, paste `supabase/templates/confirm-signup.html` into **Confirm signup** and `reset-password.html` into **Reset password**.
+3. Under **Authentication > Email templates**, paste `supabase/templates/confirm-signup.html` into **Confirm signup** , `reset-password.html` into **Reset password** and `change-email.html` into **Change email address**. Keep **Secure email change** on: the app asks for a code from both addresses.
 4. In the Email provider settings, set the code length to 6 and expiry to 600 seconds.
 5. Turn **Confirm email** back on, set `EXPO_PUBLIC_EMAIL_CODES=true` in `.env`, then deploy the website again and rebuild the Android app (parts 7 and 8).
 
 ## 6. Google login (optional)
 
 1. Create an OAuth client in Google Cloud and add its details in Supabase under **Authentication > Providers > Google**.
-2. Add `movietracker://auth/callback` to Supabase's allowed redirect URLs.
+2. Add `kyadekhu://auth/callback` to Supabase's allowed redirect URLs.
 3. Set `EXPO_PUBLIC_GOOGLE_LOGIN=true`. This needs a development build, not Expo Go.
 
 ## Check that it works
@@ -107,6 +107,26 @@ Before sharing with anyone beyond friends who are testing, finish part 5 (email 
 Always in this order, because the app expects the new tables to be there:
 
 1. `npx supabase db push --remote --dry-run`, check the list, then `npx supabase db push --remote`
-2. `npx supabase functions deploy tmdb --use-api --remote=YOUR_PROJECT_REF`
+2. Only when something in `supabase/functions` changed: `npx supabase functions deploy tmdb --use-api --remote=YOUR_PROJECT_REF`, and the same with `account` in place of `tmdb`
 3. `npx expo export --platform web --clear`, then `npx eas-cli@latest deploy --prod`
 4. `npx eas-cli@latest build --platform android --profile preview`, then install the new version
+
+## 9. Running the app
+
+**Make yourself the owner.** Once, after signing up. In Supabase open **SQL Editor** and run this with the email you log in with:
+
+```
+insert into private.admins (user_id)
+select id from auth.users where email = 'YOUR_EMAIL'
+on conflict do nothing;
+```
+
+It should say that 1 row was added. Reopen the app, and **Settings** shows **Reports and feedback**. Try to answer reports within 24 hours.
+
+**Add a word to the filter.** Lower case letters only:
+
+```
+insert into private.blocked_words values (md5('theword'));
+```
+
+**Google Play:** see `STORE.md`.

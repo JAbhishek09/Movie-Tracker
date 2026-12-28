@@ -19,7 +19,7 @@ export default function SummaryStep() {
   );
   return (
     <StepScreen step={8} onBack={() => back('people')} busy={busy} error={error}
-      action={{ label: 'Enter Movie Tracker', onPress: () => void go() }}>
+      action={{ label: 'Enter Kya Dekhu', onPress: () => void go() }}>
       <View style={styles.center}>
         <Brand large />
         <Txt variant="hero" center>Your movie world <Txt variant="hero" tone="accentText">is ready.</Txt></Txt>

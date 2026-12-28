@@ -3,5 +3,5 @@ const expo = require('eslint-config-expo/flat');
 
 module.exports = defineConfig([
   expo,
-  { ignores: ['dist/*', '.expo/*', 'supabase/functions/tmdb/index.ts'] },
+  { ignores: ['dist/*', '.expo/*', 'supabase/functions/*/index.ts'] },
 ]);

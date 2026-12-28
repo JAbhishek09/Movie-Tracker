@@ -19,6 +19,8 @@ export type Group = { id: number; name: string; description: string; art: Art; p
 export type GroupEvent = {
   kind: 'created' | 'joined' | 'added' | 'recommended' | 'watched' | 'rated';
   person: Person; title: Summary | null; at: string; verdict: Verdict | null; stars: number | null; note: string; reasons: Reason[];
+  /** Only for a recommendation. */
+  post?: number | null;
 };
 export type MyGroup = { group: Group; role: 'owner' | 'member'; titles: number; titleIds: number[]; faces: Person[]; latest: GroupEvent | null };
 export type GroupInvite = { group: Group; by: Person };

@@ -9,6 +9,7 @@ import { goBack, Header, Screen } from '@/components/screen';
 import { Txt } from '@/components/text';
 import { useGroupActions } from '@/features/groups/api';
 import type { GroupPage } from '@/features/groups/types';
+import { ReportButton } from '@/features/safety/report';
 import { groupInviteText, groupLink } from '@/features/social/invite-link';
 import { longDate } from '@/features/titles/format';
 import { shareText } from '@/lib/share';
@@ -23,6 +24,7 @@ type Ask = 'new' | 'off' | 'leave' | 'delete';
 function Loaded({ page }: { page: GroupPage }) {
   const { group, code } = page;
   const owner = page.role === 'owner';
+  const boss = page.members.find((m) => m.role === 'owner');
   const { setLink, leave, deleteGroup } = useGroupActions();
   const toast = useToast();
   const [asking, setAsking] = useState<Ask | null>(null);
@@ -63,7 +65,12 @@ function Loaded({ page }: { page: GroupPage }) {
           )}
           <Button kind="outline" icon="delete-outline" label="Delete group" onPress={() => setAsking('delete')} />
         </View>
-      ) : <Button kind="outline" icon="logout" label="Leave group" onPress={() => setAsking('leave')} />}
+      ) : (
+        <>
+          <Button kind="outline" icon="logout" label="Leave group" onPress={() => setAsking('leave')} />
+          {boss && <ReportButton row label="Report this group" target={{ kind: 'group', id: group.id }} person={boss.person} />}
+        </>
+      )}
 
       {asking === 'new' && <ConfirmSheet title="Make a new link?" action="Make a new link" onClose={close} onConfirm={async () => { await setLink(group, 'new'); toast('New link ready'); }}>The old link stops working. Members stay.</ConfirmSheet>}
       {asking === 'off' && <ConfirmSheet title="Turn off the link?" action="Turn off" onClose={close} onConfirm={async () => { await setLink(group, 'off'); toast('Link turned off'); }}>Nobody can join with it any more. Members stay.</ConfirmSheet>}

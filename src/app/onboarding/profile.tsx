@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
@@ -6,12 +5,11 @@ import { Avatar } from '@/components/avatar';
 import { Field } from '@/components/field';
 import { StepScreen } from '@/components/step-screen';
 import { Txt } from '@/components/text';
-import { saveProfile, usernameAvailable } from '@/features/auth/api';
+import { saveProfile } from '@/features/auth/api';
 import { useSession } from '@/features/auth/session';
-import { cleanUsername, isUsername } from '@/features/auth/validation';
+import { useUsername } from '@/features/auth/use-username';
 import { useStep } from '@/features/onboarding/use-step';
 import { choosePhoto, uploadPhoto } from '@/features/people/api';
-import { useDebounced } from '@/lib/use-debounced';
 import { space } from '@/theme';
 
 export default function ProfileStep() {
@@ -21,22 +19,7 @@ export default function ProfileStep() {
   const [photo, setPhoto] = useState<string | null>(null);
   const { busy, error, setError, go, userId } = useStep('genres');
 
-  const username = cleanUsername(typed);
-  const settled = useDebounced(username, 400);
-  const check = useQuery({
-    queryKey: ['username', settled],
-    enabled: isUsername(settled),
-    queryFn: () => usernameAvailable(settled),
-    staleTime: 0,
-  });
-  const checked = settled === username && check.data !== undefined && !check.isFetching;
-  const available = checked && check.data === true;
-
-  let usernameError: string | null = null;
-  if (username && !isUsername(username) && (username.length >= 3 || /[^a-z0-9._]/.test(username))) {
-    usernameError = 'Use 3–20 letters, numbers, dots or underscores.';
-  } else if (checked && !available) usernameError = 'That username is taken.';
-  else if (check.isError) usernameError = 'Could not check that username. Check your connection.';
+  const { username, available, error: usernameError, hint } = useUsername(typed);
 
   const pick = async () => {
     try {
@@ -68,7 +51,7 @@ export default function ProfileStep() {
         value={typed} onChangeText={setTyped} error={usernameError}
         hint={
           <Txt variant="small" tone={available ? 'success' : 'muted'} accessibilityLiveRegion="polite">
-            {available ? 'Username available' : check.isFetching ? 'Checking…' : 'Friends use this to find you.'}
+            {hint}
           </Txt>
         } />
     </StepScreen>

@@ -12,7 +12,9 @@ import { Sheet } from '@/components/sheet';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
 import { TitleRow } from '@/components/titles';
+import { useSession } from '@/features/auth/session';
 import { useSheet } from '@/features/library/sheets';
+import { ReportButton } from '@/features/safety/report';
 import { type Comment, type ReviewPage, useReviewActions, useReviewPage } from '@/features/social/reviews';
 import { firstName } from '@/features/social/types';
 import { plural, timeAgo } from '@/features/titles/format';
@@ -38,6 +40,7 @@ export default function ReviewScreen() {
 function Loaded({ page }: { page: ReviewPage }) {
   const { author, title, review, mine, likedBy, comments } = page;
   const open = useSheet();
+  const me = useSession().session?.user.id;
   const { comment, deleteComment } = useReviewActions();
   const [text, setText] = useState('');
   const [deleting, setDeleting] = useState<Comment | null>(null);
@@ -49,7 +52,8 @@ function Loaded({ page }: { page: ReviewPage }) {
     setText('');
   });
   return (
-    <Screen layout="text" header={<Header onBack={goBack} title={mine ? 'Your review' : `${firstName(author)}’s review`} />}
+    <Screen layout="text" header={<Header onBack={goBack} title={mine ? 'Your review' : `${firstName(author)}’s review`}
+      right={!mine && <ReportButton label="Report this review" target={{ kind: 'review', id: author.id, titleId: title.id }} person={author} onBlocked={goBack} />} />}
       footer={hidden ? undefined : (
         <>
           {error && <Txt variant="small" tone="accentText" center>{error}</Txt>}
@@ -75,6 +79,7 @@ function Loaded({ page }: { page: ReviewPage }) {
       {comments.map((item) => (
         <View key={item.id} style={styles.comment}>
           <AppPersonRow person={item.person} detail={timeAgo(item.createdAt)}>
+            {item.person.id !== me && <ReportButton label={`Report comment by ${item.person.name}`} target={{ kind: 'comment', id: item.id }} person={item.person} />}
             {item.canDelete && <IconButton name="delete-outline" label={`Delete comment by ${item.person.name}`} color={colors.muted} onPress={() => setDeleting(item)} />}
           </AppPersonRow>
           <Txt>{item.body}</Txt>
