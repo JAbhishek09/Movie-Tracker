@@ -1,6 +1,7 @@
 import { saveProfile } from '@/features/auth/api';
-import { type Profile, profileKey, type Step, useSession } from '@/features/auth/session';
+import { type Profile, type Step, useSession } from '@/features/auth/session';
 import { problemOf, problemText } from '@/lib/errors';
+import { profileKey } from '@/lib/keys';
 import { queryClient } from '@/lib/query';
 import { useAction } from '@/lib/use-action';
 

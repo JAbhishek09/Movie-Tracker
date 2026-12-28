@@ -24,7 +24,7 @@ export function Field({ label, icon, password, error, hint, hideLabel, onClear, 
   return (
     <View style={styles.wrap}>
       {!hideLabel && <Txt variant="small" tone="muted">{label}</Txt>}
-      <View style={[styles.box, focused && styles.focused, Boolean(error) && styles.bad]}>
+      <View style={[styles.box, input.multiline && styles.tall, focused && styles.focused, Boolean(error) && styles.bad]}>
         {icon && <Icon name={icon} size={20} color={colors.muted} />}
         <TextInput
           ref={ref}
@@ -40,7 +40,7 @@ export function Field({ label, icon, password, error, hint, hideLabel, onClear, 
             setFocused(false);
             input.onBlur?.(event);
           }}
-          style={styles.input}
+          style={[styles.input, input.multiline && styles.inputTall]}
         />
         {password && (
           <IconButton
@@ -69,7 +69,9 @@ const styles = StyleSheet.create({
     minHeight: 52, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
     flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: 14, paddingRight: 4,
   },
+  tall: { alignItems: 'flex-start', minHeight: 104 },
   focused: { borderColor: colors.accent },
   bad: { borderColor: colors.accentText },
+  inputTall: { minHeight: 100, textAlignVertical: 'top' },
   input: { flex: 1, minWidth: 0, color: colors.text, fontFamily: fonts.regular, fontSize: 16, paddingVertical: 12, ...noOutline },
 });

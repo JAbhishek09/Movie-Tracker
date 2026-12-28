@@ -1,0 +1,114 @@
+import type { ReactElement } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
+
+import type { ListName } from '@/features/library/lists';
+import { useSheet } from '@/features/library/sheets';
+import type { DiaryEntry, LibraryItem } from '@/features/library/types';
+import { joinFacts, longDate, plural } from '@/features/titles/format';
+import { PAGE, useLayout } from '@/lib/use-layout';
+import { colors, space } from '@/theme';
+
+import { Icon } from './icon';
+import { Txt } from './text';
+import { TitleRow } from './titles';
+import { Stars, VerdictBadge } from './verdict';
+
+/** Verdict, stars and the start of a review. Spoilers stay hidden, even your own. */
+function Mine({ item }: { item: LibraryItem }) {
+  if (!item.verdict) return null;
+  return (
+    <>
+      <View style={styles.line}>
+        <VerdictBadge value={item.verdict} />
+        {item.stars !== null && <Stars value={item.stars} />}
+      </View>
+      {item.review !== '' && (
+        <Txt variant="small" tone="muted" numberOfLines={2}>{item.hasSpoiler ? 'Your review has spoilers' : `“${item.review}”`}</Txt>
+      )}
+    </>
+  );
+}
+
+const dayOf = (time: string | null) => {
+  if (!time) return null;
+  const date = new Date(time);
+  return longDate(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`);
+};
+function contextOf(item: LibraryItem, list: ListName, today: string) {
+  if (list === 'watched') {
+    return joinFacts([
+      item.lastWatchedOn ? `Watched ${longDate(item.lastWatchedOn)}` : 'Watched, date not saved',
+      item.timesWatched > 1 ? plural(item.timesWatched, 'time') : null,
+    ]);
+  }
+  if (list === 'watchlist' && item.releaseDate && item.releaseDate > today) return `Coming ${longDate(item.releaseDate)}`;
+  const added = dayOf(list === 'watchlist' ? item.watchlistedAt : item.favoritedAt);
+  return added ? `Added ${added}` : '';
+}
+
+export function LibraryRow({ item, list, today }: { item: LibraryItem; list: ListName; today: string }) {
+  const open = useSheet();
+  return (
+    <TitleRow
+      title={item}
+      onMenu={() => open({ kind: 'actions', title: item })}
+      extra={
+        <>
+          <Mine item={item} />
+          <Txt variant="small" tone="muted">{contextOf(item, list, today)}</Txt>
+        </>
+      }
+    />
+  );
+}
+
+export function DiaryRow({ entry, item }: { entry: DiaryEntry; item?: LibraryItem }) {
+  const open = useSheet();
+  return (
+    <TitleRow
+      title={entry.title}
+      menuLabel={`Edit diary entry for ${entry.title.name}`}
+      onMenu={() => open({ kind: 'entry', entry })}
+      extra={
+        <>
+          {item && <Mine item={item} />}
+          <View style={styles.line}>
+            <Txt variant="small" tone="muted">{longDate(entry.watchedOn)}</Txt>
+            {entry.place && (
+              <View style={styles.place}>
+                <Icon name={entry.place === 'home' ? 'home-outline' : 'theater'} size={15} color={colors.muted} />
+                <Txt variant="small" tone="muted">{entry.place === 'home' ? 'At home' : 'In the cinema'}</Txt>
+              </View>
+            )}
+          </View>
+        </>
+      }
+    />
+  );
+}
+
+type ListProps = { items: LibraryItem[]; list: ListName; today: string; header: ReactElement; empty: ReactElement };
+export function LibraryList({ items, list, today, header, empty }: ListProps) {
+  const columns = useLayout().wide ? 2 : 1;
+  return (
+    <FlatList
+      key={columns}
+      data={items}
+      numColumns={columns}
+      keyExtractor={(item) => String(item.id)}
+      renderItem={({ item }) => (
+        <View style={{ width: `${100 / columns}%`, padding: 6 }}><LibraryRow item={item} list={list} today={today} /></View>
+      )}
+      ListHeaderComponent={header}
+      ListEmptyComponent={empty}
+      contentContainerStyle={styles.list}
+      keyboardShouldPersistTaps="handled"
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md, rowGap: 2 },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  list: { width: '100%', maxWidth: PAGE, alignSelf: 'center', padding: 10, paddingBottom: 90, flexGrow: 1 },
+});

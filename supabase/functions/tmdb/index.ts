@@ -27,7 +27,7 @@ export default {
             .upsert(
               titles.map((t) => ({
                 tmdb_id: t.tmdbId, type: t.type, name: t.name, year: t.year, poster_path: t.posterPath,
-                genres: t.genres, score: t.score, overview: t.overview, cached_at: new Date().toISOString(),
+                genres: t.genres, score: t.score, overview: t.overview, release_date: t.releaseDate, cached_at: new Date().toISOString(),
               })),
               { onConflict: 'type,tmdb_id' },
             )

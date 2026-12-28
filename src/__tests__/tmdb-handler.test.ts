@@ -53,6 +53,17 @@ describe('movie data function', () => {
     expect(urls[0]?.searchParams.get('include_adult')).toBe('false');
   });
 
+  it('puts up to three known people in an "all" search, on the first page only', async () => {
+    const person = (id: number, photo: string | null) => ({ id, name: `P${id}`, media_type: 'person', profile_path: photo, known_for_department: 'Acting' });
+    const results = [movie, person(1, null), person(2, '/a.jpg'), person(3, '/b.jpg'), person(4, '/c.jpg'), person(5, '/d.jpg')];
+    const { deps } = setup({ '/search/multi': { results, page: 1, total_pages: 2 } });
+    const first = (await handle({ action: 'search', query: 'shah rukh' }, deps)) as { items: unknown[]; people: unknown[] };
+    expect(first.items).toHaveLength(1);
+    expect(first.people).toHaveLength(3);
+    expect(first.people[0]).toEqual({ id: 2, name: 'P2', photoPath: '/a.jpg', knownFor: 'Actor' });
+    expect(await handle({ action: 'search', query: 'shah rukh', page: 2 }, deps)).not.toHaveProperty('people');
+  });
+
   it('refuses bad input without calling TMDB', async () => {
     const { deps, urls } = setup({});
     const bad = [

@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -11,6 +12,7 @@ import { Empty } from '@/components/state-view';
 import { Txt } from '@/components/text';
 import { PersonRow, TitleRow } from '@/components/titles';
 import { useSession } from '@/features/auth/session';
+import { useSheet } from '@/features/library/sheets';
 import { joinPages, type SearchTab, useSearch } from '@/features/titles/api';
 import { useRecentSearches } from '@/features/titles/recent';
 import { useDebounced } from '@/lib/use-debounced';
@@ -25,11 +27,15 @@ const tabs: { value: SearchTab; label: string }[] = [
 ];
 
 export default function Search() {
+  // The Add button opens this page with ?add=1. Tapping a title then offers what to do with it.
+  const adding = useLocalSearchParams<{ add?: string }>().add === '1';
+  const open = useSheet();
   const { session } = useSession();
   const [text, setText] = useState('');
   const [tab, setTab] = useState<SearchTab>('all');
   const query = useDebounced(text.trim(), 350);
   const results = useSearch(query, tab);
+  const people = results.data?.pages[0]?.people ?? [];
   const { recent, remember, clear } = useRecentSearches(session?.user.id ?? '');
 
   return (
@@ -44,7 +50,8 @@ export default function Search() {
       }>
       {query === '' ? (
         recent.length === 0 ? (
-          <Empty icon="movie-search-outline" title="Search everything" body="Look up a movie, a TV show, an actor or a director." />
+          <Empty icon="movie-search-outline" title={adding ? 'Add a title' : 'Search everything'}
+            body={adding ? 'Find a movie or show, then add it to your watchlist or mark it watched.' : 'Look up a movie, a TV show, an actor or a director.'} />
         ) : (
           <View style={styles.column}>
             <View style={styles.recentHead}>
@@ -66,8 +73,13 @@ export default function Search() {
             <InfiniteList
               query={results}
               items={joinPages(results.data?.pages)}
-              renderItem={(item) => ('type' in item ? <TitleRow title={item} /> : <PersonRow person={item} />)}
-              empty={<Empty icon="magnify-close" title="No results" body={`Nothing matches “${query}”. Check the spelling or try fewer words.`} />}
+              renderItem={(item) => ('type' in item ? (
+                <TitleRow title={item} onPress={adding ? () => open({ kind: 'actions', title: item }) : undefined} onMenu={() => open({ kind: 'actions', title: item })} />
+              ) : <PersonRow person={item} />)}
+              header={people.length > 0 ? (
+                <View style={styles.people}>{people.map((person) => <PersonRow key={person.id} person={person} />)}</View>
+              ) : undefined}
+              empty={people.length > 0 ? <View /> : <Empty icon="magnify-close" title="No results" body={`Nothing matches “${query}”. Check the spelling or try fewer words.`} />}
             />
           </View>
         </>
@@ -77,6 +89,7 @@ export default function Search() {
 }
 
 const styles = StyleSheet.create({
+  people: { gap: space.md, padding: 6 },
   chips: { width: '100%', maxWidth: PAGE, alignSelf: 'center' },
   column: { width: '100%', maxWidth: PAGE, alignSelf: 'center', padding: space.lg },
   recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

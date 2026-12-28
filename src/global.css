@@ -1,0 +1,10 @@
+/* Web only. Phones ignore this file. */
+html {
+  background: #050608;
+  color-scheme: dark;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a2d33 transparent;
+}
