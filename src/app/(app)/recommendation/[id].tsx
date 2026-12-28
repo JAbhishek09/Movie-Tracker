@@ -10,6 +10,7 @@ import { Empty, ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
 import { Poster, Score } from '@/components/titles';
 import { useSheet } from '@/features/library/sheets';
+import { ReportButton } from '@/features/safety/report';
 import { useRecommendations, useSocialActions } from '@/features/social/api';
 import { firstName, type Recommendation, sendersOf } from '@/features/social/types';
 import { joinFacts, timeAgo } from '@/features/titles/format';
@@ -72,6 +73,7 @@ function Body({ item, others }: { item: Recommendation; others: Recommendation[]
       )}
       <Button kind="outline" icon="information-outline" label="Full details" onPress={() => router.push({ pathname: '/title/[type]/[id]', params: { type: title.type, id: String(title.tmdbId) } })} />
       <Button kind="outline" icon="send" label="Recommend to someone else" onPress={() => open({ kind: 'recommend', title })} />
+      <ReportButton row label="Report this recommendation" target={{ kind: 'recommendation', id: item.id }} person={sender} onBlocked={goBack} />
     </>
   );
 }

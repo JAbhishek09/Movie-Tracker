@@ -6,6 +6,7 @@ import { Empty, ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
 import { TitleRow } from '@/components/titles';
 import { useSheet } from '@/features/library/sheets';
+import { ReportButton } from '@/features/safety/report';
 import { useSharedList } from '@/features/social/reviews';
 import { plural } from '@/features/titles/format';
 import { problemOf } from '@/lib/errors';
@@ -15,7 +16,8 @@ export default function SharedList() {
   const list = useSharedList(Number(useLocalSearchParams<{ id: string }>().id));
   const open = useSheet();
   return (
-    <Screen layout="text" header={<Header onBack={goBack} title={list.data?.name} subtitle={list.data && plural(list.data.items.length, 'title')} />}>
+    <Screen layout="text" header={<Header onBack={goBack} title={list.data?.name} subtitle={list.data && plural(list.data.items.length, 'title')}
+      right={list.data && <ReportButton label="Report this list" target={{ kind: 'list', id: list.data.id }} person={list.data.owner} onBlocked={goBack} />} />}>
       {list.isPending ? <Loading /> : !list.data ? (problemOf(list.error) === 'not_found'
         ? <Empty icon="playlist-remove" title="List not found" body="It may have been deleted, or it is no longer shared with you." />
         : <ErrorState error={list.error} onRetry={() => void list.refetch()} />) : (

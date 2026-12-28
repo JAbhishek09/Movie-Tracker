@@ -1,6 +1,7 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { problemOf, problemText } from '@/lib/errors';
+import { supabase } from '@/lib/supabase';
 import { colors, space } from '@/theme';
 
 import { Button } from './button';
@@ -35,7 +36,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => 
       icon={icons[problem] ?? 'alert-circle-outline'}
       title={problemText[problem].title}
       body={problemText[problem].body}
-      action={problem === 'not_found' ? undefined : { label: 'Try Again', onPress: onRetry }}
+      action={problem === 'not_found' ? undefined : problem === 'signed_out' ? { label: 'Log In', onPress: () => void supabase.auth.signOut({ scope: 'local' }) } : { label: 'Try Again', onPress: onRetry }}
     />
   );
 }

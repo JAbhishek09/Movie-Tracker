@@ -17,5 +17,7 @@ These override the PRD wherever they differ. Items marked * are defaults Claude 
 | 11 | Group roles | Owner and Member only |
 | 12 | Password reset | 6-digit code only |
 | 13 | Not building | Backup & Sync, public groups, tablet layout, online status, badges, streaks |
-| 14 | Sensitive actions | Account deletion, group transfer and data export need a recent login |
+| 14 | Sensitive actions | Account deletion, data export, and changing the email or password ask for the password again |
 | 15 | Web layout | Screens 900px and wider get a side menu, wider pages and more columns. Phones keep the original layout. This changes the PRD's phone-only rule for web; tablet apps are still not supported |
+| 16 | Name | Kya Dekhu, with the app ID `app.kyadekhu.mobile`. Chosen before the first store upload, because the ID can never change |
+| 17 | Moderation | One owner reviews reports, within 24 hours. Suspended people keep access to their own data |

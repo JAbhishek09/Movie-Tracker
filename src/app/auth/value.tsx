@@ -20,7 +20,7 @@ export default function Value() {
     <Screen
       header={<Header onBack={goBack} center={<Progress step={1} total={ONBOARDING_STEPS} />} />}
       footer={<Button label="That’s exactly what I need" onPress={() => router.push('/auth/age')} />}>
-      <Txt variant="hero" center>Why <Txt variant="hero" tone="accentText">Movie Tracker?</Txt></Txt>
+      <Txt variant="hero" center>Why <Txt variant="hero" tone="accentText">Kya Dekhu?</Txt></Txt>
       <Txt center tone="muted">Everything you need to track, recommend and discover movies that matter.</Txt>
       {points.map((point) => (
         <View key={point.title} style={styles.card}>

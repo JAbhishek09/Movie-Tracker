@@ -14,7 +14,7 @@ test('invitation links lead to one page and nothing else is mistaken for one', (
   const code = '0123456789abcdef0123456789abcdef';
   expect(invitedTo(inviteText('a.b.1'))).toBe('/u/a.b.1');
   expect(invitedTo('https://kyadekhu.expo.app/u/Asha/?x=1')).toBe('/u/asha');
-  expect(invitedTo('movietracker://u/asha')).toBe('/u/asha');
+  expect(invitedTo('kyadekhu://u/asha')).toBe('/u/asha');
   expect(invitedTo(groupInviteText('Movie Night', code))).toBe(`/join/${code}`);
   expect(invitedTo(`/join/${code}`)).toBe(`/join/${code}`);
   for (const url of [null, 'asha', code, 'https://kyadekhu.expo.app/', 'https://kyadekhu.expo.app/u/ab', 'https://kyadekhu.expo.app/u/asha/more', 'https://kyadekhu.expo.app/join/short']) {

@@ -19,6 +19,7 @@ import { type GroupEvent, type GroupPage, groupStats, type GroupTitle, watchersO
 import { useLibrary } from '@/features/library/api';
 import { diaryHeading, isoDay, watchTime } from '@/features/library/lists';
 import { useSheet } from '@/features/library/sheets';
+import { ReportButton } from '@/features/safety/report';
 import { plural } from '@/features/titles/format';
 import { PAGE } from '@/lib/use-layout';
 import { colors, radius, space } from '@/theme';
@@ -176,7 +177,12 @@ function Activity({ page }: { page: GroupPage }) {
       ListHeaderComponent={<View style={styles.bleed}><ChipRow label="Show" options={kinds} value={kind} onChange={setKind} /></View>}
       ListEmptyComponent={<Txt tone="muted" center>Nothing like that yet.</Txt>}
       ListFooterComponent={<Txt variant="small" tone="muted">Verdicts show only between friends, and never when set to “Only me”.</Txt>}
-      renderItem={({ item: line }) => ('heading' in line ? <Txt variant="heading" style={{ paddingTop: space.sm }}>{line.heading}</Txt> : <EventRow event={line.event} me={me} />)}
+      renderItem={({ item: line }) => ('heading' in line ? <Txt variant="heading" style={{ paddingTop: space.sm }}>{line.heading}</Txt> : (
+        <View style={styles.event}>
+          <View style={{ flex: 1 }}><EventRow event={line.event} me={me} /></View>
+          {Boolean(line.event.post) && line.event.person.id !== me && <ReportButton label={`Report recommendation by ${line.event.person.name}`} target={{ kind: 'group_post', id: line.event.post ?? 0 }} person={line.event.person} />}
+        </View>
+      ))}
     />
   );
 }
@@ -190,5 +196,6 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: space.md },
   stat: { flex: 1, alignItems: 'center', gap: 2 },
   heading: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  event: { flexDirection: 'row', alignItems: 'center' },
   bleed: { marginHorizontal: -space.lg },
 });

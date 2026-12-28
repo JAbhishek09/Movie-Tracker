@@ -20,6 +20,19 @@ begin
   if n > 0 then raise exception 'FAILED (was allowed): %', label; end if;
   raise notice 'ok - %', label;
 end $$;
+create function t.fails(stmt text, state text, label text) returns void language plpgsql as $$
+begin
+  begin execute stmt;
+  exception when others then
+    if sqlstate <> state then raise exception 'FAILED: % (%: %)', label, sqlstate, sqlerrm; end if;
+    raise notice 'ok - %', label;
+    return;
+  end;
+  raise exception 'FAILED (was allowed): %', label;
+end $$;
+create function t.login_at(secs_ago integer) returns void language plpgsql as $$
+begin perform set_config('request.jwt.claims', json_build_object('amr', json_build_array(json_build_object('method', 'password',
+  'timestamp', floor(extract(epoch from now()))::bigint - secs_ago)))::text, false); end $$;
 grant usage on schema t to anon, authenticated, service_role;
 grant execute on all functions in schema t to anon, authenticated, service_role;
 
@@ -521,6 +534,189 @@ select t.refused($$select public.save_group('x')$$, 'nothing works before the ag
 select t.sign_in('00000000-0000-0000-0000-00000000000a');
 select public.save_group('Alone');
 reset role;
+
+-- M5. Esha is a friend of Farid, Gita is a stranger, Harsh runs the app.
+insert into auth.users (id, email) select ('00000000-0000-0000-0000-0000000005' || x)::uuid, x || '@example.com' from unnest(array['e1', 'e2', 'e3', 'e4']) x;
+update public.profiles set adult_confirmed_at = now(), name = initcap(v.u), username = v.u, onboarding_step = 'done'
+  from (values ('e1', 'esha.m5'), ('e2', 'farid.m5'), ('e3', 'gita.m5'), ('e4', 'harsh.m5')) v (x, u) where id = ('00000000-0000-0000-0000-0000000005' || v.x)::uuid;
+insert into public.connections (requester, addressee, status) values ('00000000-0000-0000-0000-0000000005e1', '00000000-0000-0000-0000-0000000005e2', 'accepted');
+insert into private.admins values ('00000000-0000-0000-0000-0000000005e4');
+delete from public.notifications;
+create temp table m5 (k text primary key, v bigint); grant all on m5 to authenticated;
+
+set role anon;
+select t.sign_in(null);
+select t.refused('select public.' || f, 'signed out: cannot call ' || f) from unnest(array['my_reports()', 'my_status()', 'admin_inbox()',
+  'export_my_data()', 'check_recent_login()', 'send_report(''person'', ''x'', ''spam'')', 'send_feedback(''idea'', ''x'')', 'my_groups()', 'my_notifications()']) f;
+reset role;
+set role authenticated;
+select t.sign_in('00000000-0000-0000-0000-0000000005e2');
+select t.refused('select * from public.' || x, 'cannot read ' || x || ' directly') from unnest(array['reports', 'feedback']) x;
+select t.refused('select * from private.' || x, 'cannot read private ' || x) from unnest(array['admins', 'suspensions', 'blocked_words']) x;
+select t.refused('insert into private.admins values (auth.uid())', 'nobody can make themselves the owner');
+select t.refused('select private.my_groups()', 'the unchecked version cannot be called');
+select t.refused('select public.' || f, 'not the owner: refused ' || f) from unnest(array['admin_inbox()', 'admin_decide(1, ''suspend'')',
+  'admin_unsuspend(auth.uid())', 'admin_feedback_done(1, true)']) f;
+
+-- Word filter
+select public.save_rating(1, 'worth_it', 4, 'A lovely night out', false, 'friends');
+select t.fails($$select public.save_rating(1, 'skip', null, 'what a f4gg' || '0t film', false, 'friends')$$, 'P0422', 'a slur in a shared review is stopped, disguised or not');
+select public.save_rating(1, 'skip', null, 'f' || 'aggot', false, 'only_me');
+select t.fails($$update public.profiles set bio = 'f' || 'aggot'$$, 'P0422', 'and in a bio');
+select t.fails($$select public.save_group('F' || 'aggot')$$, 'P0422', 'and in a group name');
+select t.fails($$select public.add_comment(auth.uid(), 1, 'f' || 'aggot')$$, 'P0422', 'and in a comment');
+select public.save_note(1, 'f' || 'aggot');
+select t.ok(true, 'private notes and "Only me" reviews are not checked');
+insert into m5 values ('list', public.save_list('F' || 'aggot'));
+select t.fails($$select public.save_list('F' || 'aggot', '', v, 'friends') from m5 where k = 'list'$$, 'P0422', 'a private list is checked when it is shared');
+select public.save_list('Rainy days', 'For slow evenings', v, 'friends') from m5 where k = 'list';
+select public.add_to_list(v, 1, 'Start here') from m5 where k = 'list';
+select t.fails($$update public.list_items set note = 'f' || 'aggot'$$, 'P0422', 'and notes in a shared list');
+select public.save_rating(1, 'worth_it', 4, 'Scunthorpe and Dicky Bird approve', false, 'friends');
+select t.ok(true, 'ordinary words that contain one are fine');
+
+-- Usernames and settings
+select t.ok(not public.username_available('kya.dekhu') and not public.username_available('ad.min'), 'names that look official are not available');
+select t.refused($$update public.profiles set username = 'official'$$, 'and cannot be taken directly');
+select t.refused($$update public.profiles set muted = array['everything']$$, 'only known settings can be saved');
+select t.sign_in('00000000-0000-0000-0000-0000000005e1');
+update public.profiles set muted = array['reviews'];
+select public.save_rating(1, 'must_watch', 5, 'Go see it', false, 'friends');
+select t.sign_in('00000000-0000-0000-0000-0000000005e2');
+select public.like_review('00000000-0000-0000-0000-0000000005e1', 1, true);
+select public.add_comment('00000000-0000-0000-0000-0000000005e1', 1, 'Rude remark');
+insert into m5 select 'comment', (public.review_page('esha.m5', 1) -> 'comments' -> 0 ->> 'id')::bigint;
+select public.send_recommendation(2, array['00000000-0000-0000-0000-0000000005e1']::uuid[], 'Rude note');
+select t.sign_in('00000000-0000-0000-0000-0000000005e1');
+select t.ok((select array_agg(n ->> 'kind') = array['recommendation'] from json_array_elements(public.my_notifications()) n), 'muted topics send nothing, the others still do');
+insert into m5 select 'rec', (public.my_recommendations() -> 0 ->> 'id')::bigint;
+
+-- Reports
+select public.send_report('person', '00000000-0000-0000-0000-0000000005e2', 'fake', 'Not a real person');
+select public.send_report('review', '00000000-0000-0000-0000-0000000005e2', 'spam', '', 1);
+select public.send_report('comment', (select v::text from m5 where k = 'comment'), 'harassment');
+select public.send_report('comment', (select v::text from m5 where k = 'comment'), 'harassment');
+select public.send_report('recommendation', (select v::text from m5 where k = 'rec'), 'inappropriate');
+select public.send_report('list', (select v::text from m5 where k = 'list'), 'other');
+select t.ok(json_array_length(public.my_reports()) = 5, 'five things reported, and reporting one twice keeps one');
+select t.ok(not exists (select 1 from json_array_elements(public.my_reports()) r where r ->> 'outcome' is not null or r ->> 'snapshot' is not null), 'the sender does not see decisions');
+select t.refused($$select public.send_report('person', auth.uid()::text, 'spam')$$, 'cannot report yourself');
+select t.refused($$select public.send_report('person', '00000000-0000-0000-0000-0000000005e3', 'rude')$$, 'the reason must be one of the five');
+select t.refused($$select public.send_report('group', '999999', 'spam')$$, 'cannot report a group you are not in');
+select t.sign_in('00000000-0000-0000-0000-0000000005e3');
+select t.refused($$select public.send_report('review', '00000000-0000-0000-0000-0000000005e2', 'spam', '', 1)$$, 'a stranger cannot report, or test for, a review they cannot see');
+select t.refused($$select public.send_report('comment', (select v::text from m5 where k = 'comment'), 'spam')$$, 'or a comment');
+select t.refused($$select public.send_report('recommendation', (select v::text from m5 where k = 'rec'), 'spam')$$, 'or a recommendation');
+select t.refused($$select public.send_report('list', (select v::text from m5 where k = 'list'), 'spam')$$, 'or a list');
+select t.ok(json_array_length(public.my_reports()) = 0, 'reports are visible only to who sent them');
+select public.block_person('00000000-0000-0000-0000-0000000005e2');
+select public.send_report('person', '00000000-0000-0000-0000-0000000005e2', 'spam');
+select t.ok(json_array_length(public.my_reports()) = 1, 'someone you blocked can still be reported');
+select t.sign_in('00000000-0000-0000-0000-0000000005e2');
+select t.refused($$select public.send_report('person', '00000000-0000-0000-0000-0000000005e3', 'spam')$$, 'someone who blocked you looks as if they were not there');
+insert into m5 values ('group', public.save_group('Night owls', 'Late films'));
+select t.sign_in('00000000-0000-0000-0000-0000000005e3');
+select public.unblock_person('00000000-0000-0000-0000-0000000005e2');
+select t.sign_in('00000000-0000-0000-0000-0000000005e1');
+do $$ begin for i in 1..30 loop perform public.send_report('person', '00000000-0000-0000-0000-0000000005e3', 'spam'); end loop; perform t.ok(false, 'report limit');
+  exception when sqlstate 'P0429' then perform t.ok(true, 'only so many reports a day'); end $$;
+reset role;
+insert into public.group_members (group_id, user_id) select v, '00000000-0000-0000-0000-0000000005e3' from m5 where k = 'group';
+set role authenticated;
+select t.sign_in('00000000-0000-0000-0000-0000000005e2');
+select public.recommend_to_group(v, 2, 'Rude post') from m5 where k = 'group';
+select t.sign_in('00000000-0000-0000-0000-0000000005e3');
+select public.send_report('group', (select v::text from m5 where k = 'group'), 'spam');
+select public.send_report('group_post', (select e ->> 'post' from m5, json_array_elements(public.group_page(v) -> 'activity') e where k = 'group' and e ->> 'kind' = 'recommended'), 'spam');
+select public.send_feedback('idea', 'Add a calendar', '1.0.0');
+select t.refused($$select public.send_feedback('idea', '  ')$$, 'empty feedback is refused');
+select t.ok((public.my_status() ->> 'admin')::boolean = false and (public.my_status() ->> 'waiting')::integer = 0, 'others are not told how much is waiting');
+
+-- The owner decides
+select t.sign_in('00000000-0000-0000-0000-0000000005e4');
+select t.ok((public.my_status() ->> 'admin')::boolean and (public.my_status() ->> 'waiting')::integer = 9, 'the owner sees how much is waiting');
+create temp table inbox as select (r ->> 'id')::bigint as id, r ->> 'kind' as kind, r as r from json_array_elements(public.admin_inbox() -> 'reports') r;
+select t.ok((select r -> 'snapshot' ->> 'text' = 'Rude remark' and r -> 'snapshot' ->> 'about' = 'Inception' from inbox where kind = 'comment'), 'each report keeps a copy of what was said');
+select t.ok((select count(*) = 0 from public.notes) and (select count(*) = 0 from public.viewings) and (select count(*) = 0 from public.ratings), 'the owner still cannot open anyone''s diary, notes or verdicts');
+select public.admin_decide(id, 'nothing') from inbox where kind = 'list';
+select t.refused($$select public.admin_decide(id, 'nothing') from inbox where kind = 'list'$$, 'a closed report cannot be decided again');
+select t.refused($$select public.admin_decide(id, 'explode') from inbox where kind = 'group'$$, 'unknown decisions are refused');
+select public.admin_decide(id, 'remove') from inbox where kind in ('review', 'comment', 'recommendation', 'group', 'group_post');
+select public.admin_feedback_done((public.admin_inbox() -> 'feedback' -> 0 ->> 'id')::bigint, true);
+select t.sign_in('00000000-0000-0000-0000-0000000005e1');
+select t.ok(json_array_length(public.review_page('esha.m5', 1) -> 'comments') = 0, 'a removed comment is gone');
+select t.ok(public.my_recommendations() -> 0 ->> 'note' = '', 'a removed recommendation note is gone');
+select t.ok((select r -> 'review' ->> 'review' = '' and r -> 'review' ->> 'verdict' = 'worth_it' from json_array_elements(public.friend_shares('00000000-0000-0000-0000-0000000005e2') -> 'reviews') r), 'a removed review keeps its verdict');
+select t.ok(json_array_length(public.friend_shares('00000000-0000-0000-0000-0000000005e2') -> 'lists') = 1, 'a report closed with nothing changes nothing');
+select t.sign_in('00000000-0000-0000-0000-0000000005e3');
+select t.ok((select public.group_page(v) -> 'group' ->> 'name' = 'Group' from m5 where k = 'group'), 'a removed group name is replaced');
+
+-- Suspension
+select t.sign_in('00000000-0000-0000-0000-0000000005e4');
+select public.admin_decide(id, 'suspend') from inbox where kind = 'person' and r ->> 'reason' = 'fake';
+select t.ok((select json_array_length(public.admin_inbox() -> 'suspended') = 1), 'the owner sees who is suspended');
+select t.sign_in('00000000-0000-0000-0000-0000000005e2');
+select t.ok((public.my_status() ->> 'suspended')::boolean, 'the person is told');
+select t.refused(q, 'suspended: ' || q) from unnest(array[
+  $$select public.save_rating(1, 'skip')$$, $$select public.set_library(1, true)$$, $$select public.save_note(1, 'x')$$,
+  $$select public.save_group('x')$$, $$select public.send_feedback('idea', 'x')$$, $$select public.request_connection('00000000-0000-0000-0000-0000000005e3')$$,
+  $$select public.person_page('esha.m5')$$, $$select * from public.search_people('esha.m5')$$, $$select * from public.my_people()$$,
+  $$update public.profiles set name = 'x'$$, $$insert into public.library_entries (title_id) values (2)$$,
+  $$insert into storage.objects (bucket_id, name) values ('avatars', auth.uid() || '/x.jpg')$$,
+  $$select public.block_person('00000000-0000-0000-0000-0000000005e1')$$]) q;
+select t.ok(json_array_length(public.my_groups() -> 'groups') = 0 and json_array_length(public.my_notifications()) = 0 and json_array_length(public.my_recommendations()) = 0
+  and json_array_length(public.friend_shares('00000000-0000-0000-0000-0000000005e1') -> 'reviews') = 0, 'a suspended person sees nobody else''s things');
+select t.login_at(60);
+select t.ok(jsonb_array_length(public.export_my_data() -> 'verdicts') = 1, 'but can still download their own data');
+select t.sign_in('00000000-0000-0000-0000-0000000005e1');
+select t.ok(json_array_length(public.friend_shares('00000000-0000-0000-0000-0000000005e2') -> 'reviews') = 0 and not exists (select 1 from public.my_people())
+  and json_array_length(public.my_recommendations()) = 0 and json_array_length(public.my_notifications()) = 0, 'friends no longer see a suspended person');
+select t.refused($$select public.person_page('farid.m5')$$, 'their page is gone');
+select t.sign_in('00000000-0000-0000-0000-0000000005e3');
+select t.ok(not exists (select 1 from m5, json_array_elements(public.group_page(v) -> 'activity') e where k = 'group' and e -> 'person' ->> 'id' like '%5e2'), 'and groups do not show their activity');
+select t.sign_in('00000000-0000-0000-0000-0000000005e4');
+select public.admin_unsuspend('00000000-0000-0000-0000-0000000005e2');
+select t.sign_in('00000000-0000-0000-0000-0000000005e2');
+select public.set_library(1, true);
+select t.ok((select count(*) = 1 from public.my_people()), 'lifting it brings everything back');
+reset role;
+insert into public.reports (reporter, reported, kind, target, snapshot, reason) values ('00000000-0000-0000-0000-0000000005e1', '00000000-0000-0000-0000-0000000005e4', 'person', '{"id":"h"}', '{}', 'spam');
+insert into public.reports (reporter, reported, kind, target, snapshot, reason, status, outcome, closed_at) values ('00000000-0000-0000-0000-0000000005e1', '00000000-0000-0000-0000-0000000005e2', 'person', '{"id":"old"}', '{}', 'spam', 'closed', 'nothing', now() - interval '91 days');
+set role authenticated;
+select t.sign_in('00000000-0000-0000-0000-0000000005e4');
+select t.refused($$select public.admin_decide((r ->> 'id')::bigint, 'suspend') from json_array_elements(public.admin_inbox() -> 'reports') r where r -> 'reported' ->> 'username' = 'harsh.m5' and r ->> 'status' = 'open'$$, 'an owner cannot be locked out');
+select t.ok(public.admin_inbox() is not null, 'opening the review page tidies up');
+reset role;
+select t.ok(not exists (select 1 from public.reports where target ->> 'id' = 'old'), 'closed reports go after 90 days');
+
+-- Download and delete
+set role authenticated;
+select t.sign_in('00000000-0000-0000-0000-0000000005e1');
+select t.login_at(3600);
+select t.fails('select public.export_my_data()', 'P0401', 'an old login cannot download');
+select t.fails('select public.check_recent_login()', 'P0401', 'or delete');
+select set_config('request.jwt.claims', '{}', false);
+select t.fails('select public.export_my_data()', 'P0401', 'and neither can one with no time');
+select t.login_at(60);
+select t.ok((select d -> 'profile' ->> 'email' = 'e1@example.com' and jsonb_array_length(d -> 'friends') = 1 and jsonb_array_length(d -> 'verdicts') = 1
+  and jsonb_array_length(d -> 'recommendationsReceived') = 1 and d::text not like '%aggot%' from public.export_my_data() d), 'the download has your data and nobody else''s private things');
+select set_config('request.jwt.claims', '', false);
+reset role;
+update public.groups set photo_path = '00000000-0000-0000-0000-0000000005e2/g.jpg' where id = (select v from m5 where k = 'group');
+delete from auth.users where id = '00000000-0000-0000-0000-0000000005e2';
+select t.ok(not exists (select 1 from public.reports where snapshot ->> 'username' = 'farid.m5' or status = 'open' and reported is null), 'reports about a deleted person keep no profile and are closed');
+select t.ok((select photo_path is null from public.groups where id = (select v from m5 where k = 'group')), 'a group photo they uploaded is dropped');
+select t.ok((select added_by is null from public.group_titles where group_id = (select v from m5 where k = 'group')), 'titles they shared stay, without a name');
+select t.ok((select role = 'owner' from public.group_members where group_id = (select v from m5 where k = 'group') and user_id = '00000000-0000-0000-0000-0000000005e3'), 'and the group has a new owner');
+-- Looks through every column of every table for what is left of the account.
+do $$ declare c record; n integer; begin
+  for c in select table_schema s, table_name tn, column_name cn from information_schema.columns join information_schema.tables using (table_schema, table_name)
+      where table_schema in ('public', 'private') and table_type = 'BASE TABLE' and data_type in ('uuid', 'text', 'jsonb') loop
+    execute format('select count(*) from %I.%I where %I::text like %L', c.s, c.tn, c.cn, '%0000000005e2%') into n;
+    if n > 0 then raise exception 'FAILED: % is left in %.%', n, c.tn, c.cn; end if;
+  end loop;
+  perform t.ok(true, 'nothing with their id is left in any table');
+end $$;
 
 -- Request limit
 set role service_role;

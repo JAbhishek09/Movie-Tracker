@@ -3,16 +3,21 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { SideNav } from '@/components/side-nav';
+import { Suspended } from '@/components/suspended';
+import { useStatus } from '@/features/account/api';
 import { SheetProvider } from '@/features/library/sheets';
 import { takeInvite } from '@/features/social/invite';
 import { ToastProvider } from '@/lib/toast';
 import { useLayout } from '@/lib/use-layout';
 import { colors } from '@/theme';
 
+export { Crash as ErrorBoundary } from '@/components/crash';
+
 export const unstable_settings = { anchor: '(tabs)' };
 
 export default function Layout() {
   const { wide } = useLayout();
+  const suspended = useStatus()?.suspended;
   const path = usePathname();
   useEffect(() => {
     // Someone who came from an invite link and had to sign up first.
@@ -22,6 +27,7 @@ export default function Layout() {
     // Once, when the app opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  if (suspended) return <Suspended />;
   return (
     <ToastProvider>
       <SheetProvider>

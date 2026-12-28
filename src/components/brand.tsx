@@ -9,13 +9,13 @@ export function Brand({ large }: { large?: boolean }) {
   const size = large ? 46 : 22;
   const text = { fontFamily: fonts.bold, fontSize: size, lineHeight: size * 1.05 };
   return (
-    <View accessible accessibilityLabel="Movie Tracker" style={large ? styles.large : styles.small}>
+    <View accessible accessibilityLabel="Kya Dekhu" style={large ? styles.large : styles.small}>
       <View style={[styles.mark, large && styles.markLarge]}>
         <Icon name="movie-open-play-outline" size={large ? 52 : 26} color={large ? colors.text : colors.accentText} />
       </View>
       <View style={large && { alignItems: 'center' }}>
-        <Txt style={text}>MOVIE</Txt>
-        <Txt style={text} tone="accentText">TRACKER</Txt>
+        <Txt style={text}>KYA</Txt>
+        <Txt style={text} tone="accentText">DEKHU</Txt>
       </View>
     </View>
   );

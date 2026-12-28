@@ -14,6 +14,7 @@ import { Txt } from '@/components/text';
 import { TitleRow } from '@/components/titles';
 import { usePersonPage, useRecommendations, useSocialActions } from '@/features/social/api';
 import { useFriendShares } from '@/features/social/reviews';
+import { ReportSheet } from '@/features/safety/report';
 import { firstName, type PersonPage } from '@/features/social/types';
 import { joinFacts, longDate, timeAgo } from '@/features/titles/format';
 import { problemOf } from '@/lib/errors';
@@ -106,16 +107,18 @@ function Body({ page }: { page: PersonPage }) {
 function ManageSheet({ page, onClose }: { page: PersonPage; onClose: () => void }) {
   const { person, state } = page;
   const { disconnect, block } = useSocialActions();
-  const [asking, setAsking] = useState<'remove' | 'block' | null>(null);
+  const [asking, setAsking] = useState<'remove' | 'block' | 'report' | null>(null);
   const { busy, run } = useAction(() => '');
   if (!asking) {
     return (
       <Sheet title={person.name} subtitle={`@${person.username}`} onClose={onClose}>
         {state === 'friends' && <Button kind="outline" icon="account-remove-outline" label="Remove friend" onPress={() => setAsking('remove')} />}
         <Button kind="outline" icon="account-cancel-outline" label="Block" onPress={() => setAsking('block')} />
+        <Button kind="outline" icon="flag-outline" label="Report" onPress={() => setAsking('report')} />
       </Sheet>
     );
   }
+  if (asking === 'report') return <ReportSheet target={{ kind: 'person', id: person.id }} person={person} onClose={onClose} onBlocked={goBack} />;
   const confirm = () => run(async () => {
     const done = asking === 'remove' ? await disconnect(person, `${person.name} removed`) : await block(person);
     onClose();

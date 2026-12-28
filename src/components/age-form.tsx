@@ -25,7 +25,7 @@ export function AgeForm({ onAdult, onUnderAge, busy, error }: Props) {
       <Empty
         icon="account-lock-outline"
         title="You need to be 18"
-        body="Movie Tracker is only for people aged 18 or older. We have not saved your date of birth."
+        body="Kya Dekhu is only for people aged 18 or older. We have not saved your date of birth."
       />
     );
   }
@@ -43,7 +43,7 @@ export function AgeForm({ onAdult, onUnderAge, busy, error }: Props) {
   return (
     <View style={{ gap: space.lg }}>
       <Txt variant="hero" center>When were you <Txt variant="hero" tone="accentText">born?</Txt></Txt>
-      <Txt center tone="muted">Movie Tracker is for people aged 18 or older. We check your date of birth but do not keep it.</Txt>
+      <Txt center tone="muted">Kya Dekhu is for people aged 18 or older. We check your date of birth but do not keep it.</Txt>
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
           <Field label="Day" placeholder="DD" keyboardType="number-pad" maxLength={2} value={day}

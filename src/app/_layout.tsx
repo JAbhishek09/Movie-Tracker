@@ -19,6 +19,8 @@ import { env } from '@/lib/env';
 import { queryClient } from '@/lib/query';
 import { colors } from '@/theme';
 
+export { Crash as ErrorBoundary } from '@/components/crash';
+
 void SplashScreen.preventAutoHideAsync();
 
 const theme = {
@@ -59,7 +61,7 @@ export default function RootLayout() {
 
 function Routes() {
   const { status, error, retry } = useSession();
-  if (status === 'loading') return <Screen layout="page"><Loading label="Opening Movie Tracker" /></Screen>;
+  if (status === 'loading') return <Screen layout="page"><Loading label="Opening Kya Dekhu" /></Screen>;
   if (status === 'error') {
     return (
       <Screen layout="text" footer={<Button kind="link" label="Log out" onPress={() => void logOut()} />}>
@@ -67,17 +69,24 @@ function Routes() {
       </Screen>
     );
   }
+  // Where a page that is not allowed right now leads, for example the login page after logging in.
+  const home = status === 'ready' ? '/' : status === 'onboarding' ? '/onboarding' : '/auth';
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-      <Stack.Protected guard={status === 'ready'}>
+      <Stack.Protected guard={status === 'ready'} redirectTo={home}>
         <Stack.Screen name="(app)" />
       </Stack.Protected>
-      <Stack.Protected guard={status === 'onboarding'}>
+      <Stack.Protected guard={status === 'onboarding'} redirectTo={home}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      <Stack.Protected guard={status === 'signed-out'}>
+      <Stack.Protected guard={status === 'signed-out'} redirectTo={home}>
         <Stack.Screen name="auth" />
       </Stack.Protected>
+      {/* Open to everyone. App stores and new people need them. */}
+      <Stack.Screen name="privacy" />
+      <Stack.Screen name="terms" />
+      <Stack.Screen name="rules" />
+      <Stack.Screen name="delete-account" />
     </Stack>
   );
 }

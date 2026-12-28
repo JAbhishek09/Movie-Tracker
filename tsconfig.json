@@ -22,6 +22,6 @@
   ],
   "exclude": [
     "node_modules",
-    "supabase/functions/tmdb/index.ts"
+    "supabase/functions/*/index.ts"
   ]
 }

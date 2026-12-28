@@ -19,6 +19,8 @@ export type Profile = {
   name: string | null;
   photo_path: string | null;
   bio: string;
+  /** Missing from copies saved by older versions. */
+  visibility?: 'everyone' | 'connections' | 'only_me';
   adult_confirmed_at: string | null;
   onboarding_step: Step;
 };
@@ -91,7 +93,7 @@ async function fetchProfile(userId: string): Promise<Profile> {
   }
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, name, photo_path, bio, adult_confirmed_at, onboarding_step')
+    .select('id, username, name, photo_path, bio, visibility, adult_confirmed_at, onboarding_step')
     .eq('id', userId)
     .maybeSingle();
   if (error) throw error;
