@@ -2,7 +2,7 @@
 
 A private app for tracking movies and TV and recommending them to friends.
 
-Status: M1 and M2 are live at https://kyadekhu.expo.app (friends-only test). M3A (friends, recommendations, notifications, blocking) is built. Next is M3B: friends' verdicts, likes and comments.
+Status: M1, M2 and M3A are live at https://kyadekhu.expo.app (friends-only test). M3B (friends' verdicts, likes, comments, shared lists) is built. Next is M4: groups.
 
 **Start here: [docs/SETUP.md](docs/SETUP.md)**
 

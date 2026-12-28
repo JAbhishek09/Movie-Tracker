@@ -324,6 +324,83 @@ select t.refused($$select public.block_person('00000000-0000-0000-0000-000000000
 select t.refused($$select public.person_page('bilal')$$, 'nothing works before the age check (pages)');
 reset role;
 
+-- M3B: opinions and shared lists. A is friends with B and G. B and G are strangers. C is a stranger to all.
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000a9');
+update public.profiles set name = 'Gita', username = 'gita', adult_confirmed_at = now(), onboarding_step = 'done' where id = '00000000-0000-0000-0000-0000000000a9';
+delete from public.connections; delete from public.ratings; delete from public.notifications; delete from private.actions; delete from public.lists;
+insert into public.connections (requester, addressee, status) values
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b', 'accepted'),
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a9', 'accepted');
+delete from public.notifications;
+set role anon;
+select t.sign_in(null);
+select t.refused('select * from public.' || x, 'signed out: cannot read ' || x) from unnest(array['likes', 'comments']) x;
+select t.refused('select public.' || x, 'signed out: cannot call ' || x) from unnest(array['title_opinions(1)', 'shared_list(1)', 'review_page(''asha'', 1)']) x;
+reset role;
+set role authenticated;
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select public.save_rating(1, 'must_watch', 5, 'Loved it', true, 'friends');
+select public.save_rating(2, 'skip', 1, 'Secret', false, 'only_me');
+update made set list_id = public.save_list('Private one');
+select public.add_to_list(list_id, 1, 'My note') from made;
+select t.refused($$insert into public.likes (author, title_id, person) values (auth.uid(), 1, auth.uid())$$, 'likes cannot be written directly');
+select t.refused('select * from public.comments', 'comments cannot be read directly');
+select t.refused('select public.like_review(auth.uid(), 1, true)', 'you cannot like your own review');
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select t.ok((select t.n(o -> 'friends') = 1 and o -> 'friends' -> 0 -> 'review' ->> 'review' = 'Loved it' and (o -> 'friends' -> 0 -> 'review' ->> 'hasSpoiler')::boolean from public.title_opinions(1) o), 'a friend sees a shared review, marked as a spoiler');
+select t.ok(t.n(public.title_opinions(2) -> 'friends') = 0, 'a friend does not see an "Only me" review');
+select t.refused($$select public.review_page('asha', 2)$$, 'or open it');
+select t.refused($$select public.like_review('00000000-0000-0000-0000-00000000000a', 2, true)$$, 'or like it');
+select t.refused($$select public.add_comment('00000000-0000-0000-0000-00000000000a', 2, 'hi')$$, 'or comment on it');
+select t.ok((select count(*) = 0 from public.ratings) and (select count(*) = 0 from public.lists), 'friends'' ratings and lists still cannot be read directly');
+select t.ok((select t.n(s -> 'reviews') = 1 and t.n(s -> 'lists') = 0 and s::text not like '%Secret%' from public.friend_shares('00000000-0000-0000-0000-00000000000a') s), 'a friend''s page shows only what is shared');
+select t.refused('select public.shared_list(list_id) from made', 'an "Only me" list cannot be opened');
+select public.like_review('00000000-0000-0000-0000-00000000000a', 1, true), public.like_review('00000000-0000-0000-0000-00000000000a', 1, true);
+select public.add_comment('00000000-0000-0000-0000-00000000000a', 1, ' Same! ');
+select t.refused($$select public.add_comment('00000000-0000-0000-0000-00000000000a', 1, '   ')$$, 'an empty comment is refused');
+select t.refused($$select public.add_comment('00000000-0000-0000-0000-00000000000a', 1, repeat('x', 301))$$, 'a comment over 300 characters is refused');
+select t.sign_in('00000000-0000-0000-0000-00000000000c');
+select t.ok(t.n(public.title_opinions(1) -> 'friends') = 0 and t.n(public.friend_shares('00000000-0000-0000-0000-00000000000a') -> 'reviews') = 0, 'a stranger sees no reviews');
+select t.refused($$select public.review_page('asha', 1)$$, 'a stranger cannot open one');
+select t.refused($$select public.add_comment('00000000-0000-0000-0000-00000000000a', 1, 'hi')$$, 'a stranger cannot comment');
+select t.refused($$select public.like_review('00000000-0000-0000-0000-00000000000a', 1, true)$$, 'a stranger cannot like');
+select t.refused('select public.delete_comment(1)', 'a stranger cannot delete a comment');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok((select (o -> 'mine' ->> 'likes')::int = 1 and (o -> 'mine' ->> 'comments')::int = 1 from public.title_opinions(1) o), 'A sees one like and one comment');
+select t.ok((select string_agg(n ->> 'kind', ',' order by n ->> 'kind') = 'review_commented,review_liked' and min(n ->> 'author') = 'asha' from json_array_elements(public.my_notifications()) n), 'A is told once about each');
+select public.add_comment('00000000-0000-0000-0000-00000000000a', 1, 'Right?');
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select t.ok((select n ->> 'kind' = 'review_replied' and n ->> 'author' = 'asha' from json_array_elements(public.my_notifications()) n), 'B is told that A answered');
+select t.sign_in('00000000-0000-0000-0000-0000000000a9');
+select t.ok((select t.n(r -> 'comments') = 2 and not (r -> 'comments' -> 0 ->> 'canDelete')::boolean and r ->> 'visibility' is null from public.review_page('asha', 1) r), 'another friend of A sees the comments but cannot delete them');
+select t.refused('select public.delete_comment(1)', 'and is refused when trying');
+select public.block_person('00000000-0000-0000-0000-00000000000b');
+select t.ok((select t.n(r -> 'comments') = 1 and t.n(r -> 'likedBy') = 0 and (r -> 'review' ->> 'comments')::int = 1 from public.review_page('asha', 1) r), 'someone you blocked disappears from reviews');
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select public.like_review('00000000-0000-0000-0000-00000000000a', 1, false);
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 0 from json_array_elements(public.my_notifications()) n where n ->> 'kind' = 'review_liked'), 'taking a like back removes its notification');
+select public.delete_comment(1);
+select t.ok((select t.n(r -> 'comments') = 1 from public.review_page('asha', 1) r) and (select count(*) = 0 from json_array_elements(public.my_notifications()) n where n ->> 'kind' = 'review_commented'), 'A can delete a comment on their own review');
+select public.save_list('Shared one', '', list_id, 'friends') from made;
+select public.save_list('Renamed', '', list_id) from made;
+select t.ok(public.my_lists() -> 0 ->> 'visibility' = 'friends', 'renaming a list keeps who can see it');
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select t.ok((select l ->> 'name' = 'Renamed' and l -> 'items' -> 0 ->> 'note' = 'My note' and l -> 'owner' ->> 'username' = 'asha' from made, public.shared_list(list_id) l), 'a friend can open a shared list');
+select t.ok((select (s -> 'lists' -> 0 ->> 'count')::int = 1 from public.friend_shares('00000000-0000-0000-0000-00000000000a') s), 'and sees it on the page');
+select t.refused('select public.add_to_list(list_id, 2) from made', 'but cannot add to it');
+select t.refused('select public.save_list(''Mine'', '''', list_id, ''only_me'') from made', 'or change it');
+select public.add_comment('00000000-0000-0000-0000-00000000000a', 1, 'Back');
+select public.remove_connection('00000000-0000-0000-0000-00000000000a');
+select t.refused('select public.shared_list(list_id) from made', 'ending the friendship ends access to the list');
+select t.refused($$select public.review_page('asha', 1)$$, 'and to the review');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok((select t.n(r -> 'comments') = 1 from public.review_page('asha', 1) r), 'and hides what they wrote');
+select t.sign_in('00000000-0000-0000-0000-0000000000f1');
+select t.refused($$select public.add_comment('00000000-0000-0000-0000-0000000000f1', 1, 'x')$$, 'nothing works before the age check (comments)');
+select t.refused($$select public.like_review('00000000-0000-0000-0000-00000000000a', 1, true)$$, 'nothing works before the age check (likes)');
+reset role;
+
 -- Request limit
 set role service_role;
 select t.ok(public.use_tmdb_quota('00000000-0000-0000-0000-00000000000a', 2), 'call 1 of 2 passes');
@@ -338,4 +415,5 @@ select t.ok((select count(*) = 0 from public.profiles) and (select count(*) = 0 
   and (select count(*) = 0 from public.notes)
   and (select count(*) = 0 from public.lists) and (select count(*) = 0 from public.list_items) and (select count(*) = 0 from public.tags)
   and (select count(*) = 0 from public.user_services)
-  and (select count(*) = 0 from public.recommendations) and (select count(*) = 0 from public.notifications) and (select count(*) = 0 from public.blocks), 'deleting an account removes its data');
+  and (select count(*) = 0 from public.recommendations) and (select count(*) = 0 from public.notifications) and (select count(*) = 0 from public.blocks)
+  and (select count(*) = 0 from public.likes) and (select count(*) = 0 from public.comments), 'deleting an account removes its data');

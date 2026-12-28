@@ -10,7 +10,7 @@ import { Txt } from '@/components/text';
 import { Poster, TitleRow } from '@/components/titles';
 import { type CustomList, moved, useListActions, useLists } from '@/features/lists/api';
 import { EditListSheet, ListItemSheet } from '@/features/lists/sheets';
-import { plural } from '@/features/titles/format';
+import { joinFacts, plural } from '@/features/titles/format';
 import { colors, radius, space } from '@/theme';
 
 export default function ListScreen() {
@@ -36,7 +36,7 @@ function ListPage({ list }: { list: CustomList }) {
   const addTitles = () => router.push({ pathname: '/search', params: { list: String(list.id) } });
   return (
     <Screen layout="page" scroll={false} header={
-      <Header onBack={goBack} title={list.name} subtitle={plural(list.items.length, 'title')}
+      <Header onBack={goBack} title={list.name} subtitle={joinFacts([plural(list.items.length, 'title'), list.visibility === 'friends' ? 'Shared with friends' : 'Only you'])}
         right={<IconButton name="pencil-outline" label="Edit list" onPress={() => setEditing(true)} />} />
     }>
       <FlatList

@@ -4,7 +4,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { useLists } from '@/features/lists/api';
 import { EditListSheet } from '@/features/lists/sheets';
-import { plural } from '@/features/titles/format';
+import { joinFacts, plural } from '@/features/titles/format';
 import { useLayout } from '@/lib/use-layout';
 import { colors, radius, space } from '@/theme';
 
@@ -44,7 +44,7 @@ export function ListCards() {
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Txt variant="heading" numberOfLines={2}>{list.name}</Txt>
-                  <Txt variant="small" tone="muted">{plural(list.items.length, 'title')}</Txt>
+                  <Txt variant="small" tone="muted">{joinFacts([plural(list.items.length, 'title'), list.visibility === 'friends' ? 'Shared' : null])}</Txt>
                   {list.description !== '' && <Txt variant="small" tone="muted" numberOfLines={2}>{list.description}</Txt>}
                 </View>
                 <Icon name="chevron-right" color={colors.muted} />

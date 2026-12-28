@@ -24,8 +24,9 @@ test('each friend is listed once for a title, without dismissed ones', () => {
 });
 
 test('notification wording', () => {
-  const base = { id: 1, actor: person('asha'), title: title(3), recommendationId: 1, createdAt: '', readAt: null };
+  const base = { id: 1, actor: person('asha'), title: title(3), recommendationId: 1, author: null, createdAt: '', readAt: null };
   expect(noticeText({ ...base, kind: 'recommendation' })).toBe('ASHA recommended T3');
+  expect(noticeText({ ...base, kind: 'review_commented', author: 'me' })).toBe('ASHA commented on your review of T3');
   expect(noticeText({ ...base, kind: 'friend_request', title: null })).toBe('ASHA wants to be friends');
 });
 

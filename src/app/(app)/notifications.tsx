@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { openReview } from '@/components/reviews';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
@@ -12,8 +13,9 @@ import { type Notice, noticeText } from '@/features/social/types';
 import { timeAgo } from '@/features/titles/format';
 import { colors, radius, space } from '@/theme';
 
-function openNotice({ kind, actor, title, recommendationId }: Notice) {
-  if (kind === 'friend_request') router.push('/friends');
+function openNotice({ kind, actor, title, recommendationId, author }: Notice) {
+  if (author && title) openReview(author, title.id);
+  else if (kind === 'friend_request') router.push('/friends');
   else if (kind === 'recommendation' && recommendationId) router.push({ pathname: '/recommendation/[id]', params: { id: String(recommendationId) } });
   else if (kind === 'recommendation_watched' && title) router.push({ pathname: '/title/[type]/[id]', params: { type: title.type, id: String(title.tmdbId) } });
   else router.push({ pathname: '/u/[username]', params: { username: actor.username } });
