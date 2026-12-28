@@ -8,19 +8,54 @@
     "scheme": "movietracker",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#050608",
-    "ios": { "supportsTablet": false, "bundleIdentifier": "app.movietracker.mobile" },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.movietracker.mobile"
+    },
     "android": {
       "package": "app.movietracker.mobile",
-      "adaptiveIcon": { "backgroundColor": "#050608", "foregroundImage": "./assets/images/android-icon-foreground.png" },
+      "adaptiveIcon": {
+        "backgroundColor": "#050608",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
+      },
       "predictiveBackGestureEnabled": false
     },
-    "web": { "output": "single" },
+    "web": {
+      "output": "single"
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      ["expo-splash-screen", { "backgroundColor": "#050608", "image": "./assets/images/splash-icon.png", "imageWidth": 120 }],
-      ["expo-image-picker", { "photosPermission": "Choose a profile photo.", "cameraPermission": false, "microphonePermission": false }]
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#050608",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 120
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a profile photo.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
-    "experiments": { "typedRoutes": true, "reactCompiler": true }
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "fa7ccb67-bb66-4132-be13-719635462e4b"
+      }
+    }
   }
 }

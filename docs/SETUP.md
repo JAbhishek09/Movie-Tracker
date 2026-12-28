@@ -73,3 +73,29 @@ Supabase's built-in email is only for testing: it sends very few messages, and o
 - Search for a movie, open it and play the trailer.
 - Turn on airplane mode and search. It should say "Unable to connect".
 - Log out and back in.
+
+## 7. Deploy
+
+You need a free account at expo.dev. Log in once with `npx eas-cli@latest login`.
+
+**Website**
+
+```
+npx expo export --platform web --clear
+npx eas-cli@latest deploy --prod
+```
+
+Run both again after every change. The settings in `.env` are built into the site, so check that it holds only the `EXPO_PUBLIC_` lines.
+
+**Android test app (APK)**
+
+Send the settings to Expo once, because `.env` is never uploaded, then build:
+
+```
+npx eas-cli@latest env:push preview --path .env
+npx eas-cli@latest build --platform android --profile preview
+```
+
+An iPhone test app needs a paid Apple Developer account.
+
+Before sharing with anyone beyond friends who are testing, finish part 5 (email codes).
