@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
+import { useLayout } from '@/lib/use-layout';
 import { colors, fonts } from '@/theme';
 
 const icon = (name: IconName, active: IconName) =>
@@ -12,6 +13,7 @@ const icon = (name: IconName, active: IconName) =>
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const { wide } = useLayout();
   return (
     <Tabs
       screenOptions={{
@@ -19,7 +21,8 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.accentText,
         tabBarInactiveTintColor: colors.muted,
         tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 11 },
-        tabBarStyle: {
+        // The side menu takes over on wide screens.
+        tabBarStyle: wide ? { display: 'none' } : {
           height: 60 + insets.bottom, paddingTop: 4, paddingBottom: insets.bottom + 4,
           backgroundColor: colors.card, borderTopColor: colors.border,
         },

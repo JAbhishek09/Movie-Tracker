@@ -18,3 +18,4 @@ These override the PRD wherever they differ. Items marked * are defaults Claude 
 | 12 | Password reset | 6-digit code only |
 | 13 | Not building | Backup & Sync, public groups, tablet layout, online status, badges, streaks |
 | 14 | Sensitive actions | Account deletion, group transfer and data export need a recent login |
+| 15 | Web layout | Screens 900px and wider get a side menu, wider pages and more columns. Phones keep the original layout. This changes the PRD's phone-only rule for web; tablet apps are still not supported |

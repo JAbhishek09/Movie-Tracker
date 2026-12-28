@@ -5,7 +5,7 @@ import { Empty } from '@/components/state-view';
 
 export default function MyMovies() {
   return (
-    <Screen inTabs header={<Header title="My Movies" subtitle="Your personal movie collection" />}>
+    <Screen inTabs layout="page" header={<Header title="My Movies" subtitle="Your personal movie collection" />}>
       <Empty
         icon="bookmark-outline"
         title="Your list is on its way"

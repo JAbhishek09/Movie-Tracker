@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
@@ -16,6 +16,7 @@ import { type AppPerson, myPeople, requestConnection, searchPeople } from '@/fea
 import { plural } from '@/features/titles/format';
 import { problemOf, problemText } from '@/lib/errors';
 import { queryClient } from '@/lib/query';
+import { shareText } from '@/lib/share';
 import { useDebounced } from '@/lib/use-debounced';
 import { colors, radius, space } from '@/theme';
 
@@ -24,8 +25,9 @@ const stateLabel = { sent: 'Requested', friends: 'Friends', received: 'Accept', 
 export default function PeopleStep() {
   const { profile } = useSession();
   const [search, setSearch] = useState('');
+  const [copied, setCopied] = useState(false);
   const term = useDebounced(cleanUsername(search), 400);
-  const { busy, error, setError, go } = useStep('summary');
+  const { busy, error, setError, go, back } = useStep('summary');
 
   const mine = useQuery({ queryKey: ['my-people'], queryFn: myPeople });
   const found = useQuery({ queryKey: ['people-search', term], enabled: term.length >= 3, queryFn: () => searchPeople(term) });
@@ -41,7 +43,8 @@ export default function PeopleStep() {
 
   const invite = async () => {
     try {
-      await Share.share({ message: `I’m on Movie Tracker as @${profile?.username}. Add me and let’s swap recommendations.` });
+      const done = await shareText(`I’m on Movie Tracker as @${profile?.username}. Add me and let’s swap recommendations.`);
+      setCopied(done === 'copied');
     } catch {
       setError('Could not open sharing on this device.');
     }
@@ -72,7 +75,7 @@ export default function PeopleStep() {
   };
 
   return (
-    <StepScreen step={7} back="/onboarding/taste" busy={busy}
+    <StepScreen step={7} onBack={() => back('taste')} busy={busy}
       error={error ?? (add.isError ? problemText[problemOf(add.error)].body : null)}
       note={plural(people.length, 'person', 'people')} onSkip={people.length === 0 ? () => void go() : undefined}
       action={{ label: 'Continue', onPress: () => void go() }}>
@@ -97,7 +100,7 @@ export default function PeopleStep() {
       ) : (
         <Empty icon="account-group-outline" title="No one yet" body="Search for a friend above, or invite someone to join you." />
       )}
-      <Button kind="outline" icon="account-plus-outline" label="Invite friends" onPress={() => void invite()} />
+      <Button kind="outline" icon="account-plus-outline" label={copied ? 'Invite copied. Paste it to a friend' : 'Invite friends'} onPress={() => void invite()} />
     </StepScreen>
   );
 }

@@ -5,7 +5,7 @@ import { Empty } from '@/components/state-view';
 
 export default function Groups() {
   return (
-    <Screen inTabs header={<Header title="Groups" subtitle="Your private movie circles" />}>
+    <Screen inTabs layout="page" header={<Header title="Groups" subtitle="Your private movie circles" />}>
       <Empty
         icon="account-group-outline"
         title="No groups yet"

@@ -46,5 +46,5 @@ const styles = StyleSheet.create({
     width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm,
     backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
   },
-  action: { alignSelf: 'stretch', marginTop: space.md },
+  action: { width: '100%', maxWidth: 340, marginTop: space.md },
 });

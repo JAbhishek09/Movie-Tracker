@@ -12,13 +12,13 @@ import { plural } from '@/features/titles/format';
 import { colors, radius, space } from '@/theme';
 
 export default function SummaryStep() {
-  const { busy, error, go } = useStep('done');
+  const { busy, error, go, back } = useStep('done');
   const summary = useQuery({ queryKey: ['summary'], queryFn: loadSummary, staleTime: 0 });
   const row = (icon: IconName, text: string) => (
     <View style={styles.row}><Icon name={icon} color={colors.accentText} /><Txt>{text}</Txt></View>
   );
   return (
-    <StepScreen step={8} back="/onboarding/people" busy={busy} error={error}
+    <StepScreen step={8} onBack={() => back('people')} busy={busy} error={error}
       action={{ label: 'Enter Movie Tracker', onPress: () => void go() }}>
       <View style={styles.center}>
         <Brand large />

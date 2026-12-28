@@ -6,9 +6,11 @@ import { Brand } from '@/components/brand';
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
 import { Txt } from '@/components/text';
+import { useLayout } from '@/lib/use-layout';
 import { colors, space } from '@/theme';
 
 export default function Splash() {
+  const { wide } = useLayout();
   return (
     <Screen
       footer={
@@ -18,7 +20,7 @@ export default function Splash() {
           <Button kind="link" label="Skip intro" onPress={() => router.push('/auth/age')} />
         </>
       }>
-      <LinearGradient colors={[colors.accentDim, colors.background]} style={styles.glow} pointerEvents="none" />
+      {!wide && <LinearGradient colors={[colors.accentDim, colors.background]} style={styles.glow} pointerEvents="none" />}
       <View style={styles.center}>
         <Brand large />
         <Txt center tone="muted" style={styles.tagline}>

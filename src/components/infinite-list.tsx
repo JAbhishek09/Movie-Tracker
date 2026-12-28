@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 
+import { PAGE, useLayout } from '@/lib/use-layout';
 import { colors, space } from '@/theme';
 
 import { Button } from './button';
@@ -22,10 +23,13 @@ type Props<T> = {
   renderItem: (item: T) => ReactElement;
   empty: ReactElement;
   header?: ReactElement;
-  columns?: 1 | 2;
+  /** Posters in a grid. Without it, items are rows: one across on phones, two on wide screens. */
+  grid?: boolean;
 };
 
-export function InfiniteList<T extends { id: number }>({ query, items, renderItem, empty, header, columns = 1 }: Props<T>) {
+export function InfiniteList<T extends { id: number }>({ query, items, renderItem, empty, header, grid }: Props<T>) {
+  const layout = useLayout();
+  const columns = grid ? layout.columns : layout.wide ? 2 : 1;
   if (query.isPending) return <Loading />;
   if (query.isError && items.length === 0) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return (
@@ -34,12 +38,12 @@ export function InfiniteList<T extends { id: number }>({ query, items, renderIte
       data={items}
       numColumns={columns}
       keyExtractor={(item) => String(item.id)}
-      renderItem={({ item }) => <View style={columns === 2 ? { width: '50%', padding: 6 } : undefined}>{renderItem(item)}</View>}
+      renderItem={({ item }) => (
+        <View style={{ width: `${100 / columns}%`, padding: 6 }}>{renderItem(item)}</View>
+      )}
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
-      contentContainerStyle={columns === 2
-        ? { padding: space.sm, paddingBottom: space.xl, flexGrow: 1 }
-        : { padding: space.lg, paddingBottom: space.xl, gap: space.md, flexGrow: 1 }}
+      contentContainerStyle={{ width: '100%', maxWidth: PAGE, alignSelf: 'center', padding: 10, paddingBottom: space.xl, flexGrow: 1 }}
       keyboardShouldPersistTaps="handled"
       onEndReachedThreshold={0.6}
       onEndReached={() => {

@@ -20,8 +20,11 @@ npm install
 ```
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase db push
+npx supabase db push --remote --dry-run
+npx supabase db push --remote
 ```
+
+The dry run should list only the `m1_accounts_and_titles` file. Choose **Yes** when the second command asks.
 
 5. In Supabase, open **Authentication** settings and find the **Email** provider:
    - Turn **Confirm email** off. This is for testing only; part 5 turns it back on.
@@ -29,11 +32,11 @@ npx supabase db push
 
 ## 3. Connect movie data
 
-Run this in your own terminal, with your TMDB **API Read Access Token** (the long one) in place of the capitals:
+Create the file `supabase/functions/.env` (Git ignores it) with one line: `TMDB_TOKEN=` followed by your TMDB **API Read Access Token**, the long one. Never put it in the main `.env`. Then run:
 
 ```
-npx supabase secrets set TMDB_TOKEN=YOUR_TOKEN
-npx supabase functions deploy tmdb --use-api
+npx supabase secrets set --env-file supabase/functions/.env --remote=YOUR_PROJECT_REF
+npx supabase functions deploy tmdb --use-api --remote=YOUR_PROJECT_REF
 ```
 
 You can do this later. Until then, screens with movies say "Movie data is not set up yet", and you can skip the taste step.
@@ -45,6 +48,8 @@ You can do this later. Until then, screens with movies say "Movie data is not se
 3. If the phone cannot connect, run `npx expo start --tunnel`.
 
 After changing `.env`, stop the app and run `npx expo start --clear`.
+
+To open it in a browser instead, press `w` in the terminal. Above 900px wide it switches to the desktop layout.
 
 ## 5. Email codes (needed before real users)
 

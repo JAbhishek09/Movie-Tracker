@@ -1,13 +1,10 @@
-import { router } from 'expo-router';
-
 import { saveProfile } from '@/features/auth/api';
-import { type Step, useSession } from '@/features/auth/session';
+import { type Profile, profileKey, type Step, useSession } from '@/features/auth/session';
 import { problemOf, problemText } from '@/lib/errors';
+import { queryClient } from '@/lib/query';
 import { useAction } from '@/lib/use-action';
 
-import { stepRoutes } from './steps';
-
-/** Saves a step's answers, remembers where the person is, then moves on. */
+/** Saves a step's answers, then moves on. The onboarding layout shows whatever step is current. */
 export function useStep(next: Step) {
   const { session } = useSession();
   const userId = session?.user.id ?? '';
@@ -16,7 +13,9 @@ export function useStep(next: Step) {
     action.run(async () => {
       await save?.();
       await saveProfile(userId, { onboarding_step: next });
-      if (next !== 'done') router.push(stepRoutes[next]);
     });
-  return { ...action, userId, go };
+  /** Going back changes only what is on screen; the saved step stays the same. */
+  const back = (to: Step) =>
+    queryClient.setQueryData<Profile>(profileKey(userId), (old) => (old ? { ...old, onboarding_step: to } : old));
+  return { ...action, userId, go, back };
 }

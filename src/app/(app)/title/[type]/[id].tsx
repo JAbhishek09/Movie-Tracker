@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { FlatList, Share, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ChipRow } from '@/components/chips';
@@ -11,16 +11,19 @@ import { IconButton } from '@/components/icon';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
-import { imageUrl, Poster, Score, TitleCard } from '@/components/titles';
+import { TitleShelf } from '@/components/title-grid';
+import { imageUrl, Poster, Score } from '@/components/titles';
 import { type Details, useSeason, useTitle } from '@/features/titles/api';
 import { joinFacts, longDate, money, plural, runtime, years } from '@/features/titles/format';
+import { shareText } from '@/lib/share';
+import { useLayout } from '@/lib/use-layout';
 import { colors, radius, space } from '@/theme';
 
 export default function TitleScreen() {
   const { type, id } = useLocalSearchParams<{ type: string; id: string }>();
   const tmdbId = Number(id);
   if ((type !== 'movie' && type !== 'tv') || !Number.isInteger(tmdbId) || tmdbId < 1) {
-    return <Screen header={<Header onBack={goBack} />}><Empty icon="movie-off-outline" title="Not found" body="This title does not exist." /></Screen>;
+    return <Screen layout="page" header={<Header onBack={goBack} />}><Empty icon="movie-off-outline" title="Not found" body="This title does not exist." /></Screen>;
   }
   // The key resets the chosen season when moving to a similar title.
   return <TitleDetails key={`${type}-${tmdbId}`} type={type} tmdbId={tmdbId} />;
@@ -29,11 +32,23 @@ export default function TitleScreen() {
 function TitleDetails({ type, tmdbId }: { type: 'movie' | 'tv'; tmdbId: number }) {
   const query = useTitle(type, tmdbId);
   const title = query.data;
-  const share = () => {
-    if (title) void Share.share({ message: `${joinFacts([title.name, years(title)])}\nhttps://www.themoviedb.org/${type}/${tmdbId}` }).catch(() => undefined);
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    if (!title) return;
+    try {
+      const done = await shareText(`${joinFacts([title.name, years(title)])}\nhttps://www.themoviedb.org/${type}/${tmdbId}`);
+      setCopied(done === 'copied');
+    } catch {
+      // Closing the share sheet also ends up here, so there is nothing to report.
+    }
   };
   return (
-    <Screen header={<Header onBack={goBack} right={title && <IconButton name="share-variant-outline" label="Share" onPress={share} />} />}>
+    <Screen layout="page" header={<Header onBack={goBack} right={title && (
+      <>
+        {copied && <Txt variant="small" tone="success" accessibilityLiveRegion="polite">Link copied</Txt>}
+        <IconButton name={copied ? 'check' : 'share-variant-outline'} label="Share" onPress={() => void share()} />
+      </>
+    )} />}>
       {query.isPending ? <Loading /> : !title ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (
@@ -44,7 +59,16 @@ function TitleDetails({ type, tmdbId }: { type: 'movie' | 'tv'; tmdbId: number }
 }
 
 function Body({ title }: { title: Details }) {
+  const { wide } = useLayout();
   const isMovie = title.type === 'movie';
+  const intro = (
+    <>
+      {title.trailerKey && (
+        <Button icon="play" label="Watch Trailer" onPress={() => void WebBrowser.openBrowserAsync(`https://www.youtube.com/watch?v=${title.trailerKey}`)} />
+      )}
+      {title.overview !== '' && <Txt>{title.overview}</Txt>}
+    </>
+  );
   const facts: [string, string | null][] = [
     [isMovie ? 'Director' : 'Created by', title.directors.join(', ') || null],
     ['Cast', title.cast.join(', ') || null],
@@ -56,15 +80,15 @@ function Body({ title }: { title: Details }) {
   return (
     <>
       {title.backdropPath && (
-        <View style={styles.backdrop} pointerEvents="none">
-          <Image source={{ uri: imageUrl(title.backdropPath, 'w780') }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+        <View style={[styles.backdrop, wide && { height: 380 }]} pointerEvents="none">
+          <Image source={{ uri: imageUrl(title.backdropPath, wide ? 'w1280' : 'w780') }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
           <LinearGradient colors={['rgba(5,6,8,0.35)', colors.background]} style={StyleSheet.absoluteFill} />
         </View>
       )}
-      <View style={[styles.top, title.backdropPath && { marginTop: 110 }]}>
-        <Poster path={title.posterPath} name={title.name} width={132} />
+      <View style={[styles.top, title.backdropPath && { marginTop: wide ? 150 : 110 }, wide && { gap: space.xxl }]}>
+        <Poster path={title.posterPath} name={title.name} width={wide ? 230 : 132} />
         <View style={styles.headline}>
-          <Txt variant="title">{title.name}</Txt>
+          <Txt variant={wide ? 'hero' : 'title'}>{title.name}</Txt>
           <Txt variant="small" tone="muted">
             {joinFacts([
               years(title), runtime(title.runtime),
@@ -74,12 +98,10 @@ function Body({ title }: { title: Details }) {
           </Txt>
           <Txt variant="small" tone="muted">{title.genres.join(', ')}</Txt>
           <Score value={title.score} />
+          {wide && <View style={styles.introWide}>{intro}</View>}
         </View>
       </View>
-      {title.trailerKey && (
-        <Button icon="play" label="Watch Trailer" onPress={() => void WebBrowser.openBrowserAsync(`https://www.youtube.com/watch?v=${title.trailerKey}`)} />
-      )}
-      {title.overview !== '' && <Txt>{title.overview}</Txt>}
+      {!wide && intro}
       {facts.some(([, value]) => value) && (
         <View style={styles.facts}>
           {facts.map(([label, value]) => value && (
@@ -94,15 +116,7 @@ function Body({ title }: { title: Details }) {
       {title.similar.length > 0 && (
         <>
           <Txt variant="heading">Similar titles</Txt>
-          <FlatList
-            horizontal
-            data={title.similar}
-            keyExtractor={(item) => String(item.id)}
-            renderItem={({ item }) => <TitleCard title={item} width={112} />}
-            showsHorizontalScrollIndicator={false}
-            style={styles.bleed}
-            contentContainerStyle={{ gap: space.md, paddingHorizontal: space.lg }}
-          />
+          <TitleShelf titles={title.similar} cardWidth={112} />
         </>
       )}
     </>
@@ -140,6 +154,7 @@ function Seasons({ title }: { title: Details }) {
 }
 
 const styles = StyleSheet.create({
+  introWide: { maxWidth: 640, gap: space.lg, alignItems: 'flex-start', paddingTop: space.sm },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, height: 230 },
   top: { flexDirection: 'row', gap: space.lg, alignItems: 'flex-end' },
   headline: { flex: 1, gap: 6 },

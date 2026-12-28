@@ -14,6 +14,7 @@ import { useSession } from '@/features/auth/session';
 import { joinPages, type SearchTab, useSearch } from '@/features/titles/api';
 import { useRecentSearches } from '@/features/titles/recent';
 import { useDebounced } from '@/lib/use-debounced';
+import { PAGE } from '@/lib/use-layout';
 import { colors, space } from '@/theme';
 
 const tabs: { value: SearchTab; label: string }[] = [
@@ -33,6 +34,7 @@ export default function Search() {
 
   return (
     <Screen
+      layout="page"
       scroll={false}
       header={
         <Header onBack={goBack} center={
@@ -44,7 +46,7 @@ export default function Search() {
         recent.length === 0 ? (
           <Empty icon="movie-search-outline" title="Search everything" body="Look up a movie, a TV show, an actor or a director." />
         ) : (
-          <View style={{ padding: space.lg }}>
+          <View style={styles.column}>
             <View style={styles.recentHead}>
               <Txt variant="heading">Recent searches</Txt>
               <Button kind="link" label="Clear" onPress={clear} />
@@ -59,7 +61,7 @@ export default function Search() {
         )
       ) : (
         <>
-          <ChipRow label="Show" options={tabs} value={tab} onChange={setTab} />
+          <View style={styles.chips}><ChipRow label="Show" options={tabs} value={tab} onChange={setTab} /></View>
           <View style={{ flex: 1 }} onTouchEnd={() => remember(query)}>
             <InfiniteList
               query={results}
@@ -75,6 +77,8 @@ export default function Search() {
 }
 
 const styles = StyleSheet.create({
+  chips: { width: '100%', maxWidth: PAGE, alignSelf: 'center' },
+  column: { width: '100%', maxWidth: PAGE, alignSelf: 'center', padding: space.lg },
   recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   recent: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.md },
 });
