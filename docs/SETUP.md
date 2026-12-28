@@ -99,3 +99,12 @@ npx eas-cli@latest build --platform android --profile preview
 An iPhone test app needs a paid Apple Developer account.
 
 Before sharing with anyone beyond friends who are testing, finish part 5 (email codes).
+
+## 8. Release an update
+
+Always in this order, because the app expects the new tables to be there:
+
+1. `npx supabase db push --remote --dry-run`, check the list, then `npx supabase db push --remote`
+2. `npx supabase functions deploy tmdb --use-api --remote=YOUR_PROJECT_REF`
+3. `npx expo export --platform web --clear`, then `npx eas-cli@latest deploy --prod`
+4. `npx eas-cli@latest build --platform android --profile preview`, then install the new version

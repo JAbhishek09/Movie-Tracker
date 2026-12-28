@@ -1,10 +1,11 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 
+import { profileKey } from '@/lib/keys';
 import { queryClient } from '@/lib/query';
 import { supabase } from '@/lib/supabase';
 
-import { type Profile, profileKey } from './session';
+import type { Profile } from './session';
 
 const clean = (email: string) => email.trim().toLowerCase();
 

@@ -21,6 +21,9 @@ export function toBirthDate(day: string, month: string, year: string, today = ne
   return date.toISOString().slice(0, 10);
 }
 
+/** The same check, for the date something was watched. */
+export const toPastDate = toBirthDate;
+
 export function isAdult(birthDate: string, today = new Date()): boolean {
   const [y = 0, m = 0, d = 0] = birthDate.split('-').map(Number);
   const age = today.getFullYear() - y;

@@ -11,6 +11,7 @@ import { IconButton } from '@/components/icon';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
+import { MyRecord, TitleActions } from '@/components/title-actions';
 import { TitleShelf } from '@/components/title-grid';
 import { imageUrl, Poster, Score } from '@/components/titles';
 import { type Details, useSeason, useTitle } from '@/features/titles/api';
@@ -63,8 +64,9 @@ function Body({ title }: { title: Details }) {
   const isMovie = title.type === 'movie';
   const intro = (
     <>
+      <TitleActions title={title} />
       {title.trailerKey && (
-        <Button icon="play" label="Watch Trailer" onPress={() => void WebBrowser.openBrowserAsync(`https://www.youtube.com/watch?v=${title.trailerKey}`)} />
+        <Button kind="outline" icon="play" label="Watch Trailer" onPress={() => void WebBrowser.openBrowserAsync(`https://www.youtube.com/watch?v=${title.trailerKey}`)} />
       )}
       {title.overview !== '' && <Txt>{title.overview}</Txt>}
     </>
@@ -102,6 +104,7 @@ function Body({ title }: { title: Details }) {
         </View>
       </View>
       {!wide && intro}
+      <MyRecord title={title} />
       {facts.some(([, value]) => value) && (
         <View style={styles.facts}>
           {facts.map(([label, value]) => value && (

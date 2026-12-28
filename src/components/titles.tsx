@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Person, Summary } from '@/features/titles/api';
 import { joinFacts } from '@/features/titles/format';
 import { colors, radius, space } from '@/theme';
 
-import { Icon } from './icon';
+import { Icon, IconButton } from './icon';
 import { Txt } from './text';
 
 export const imageUrl = (path: string, size: 'w185' | 'w342' | 'w780' | 'w1280') =>
@@ -61,21 +62,46 @@ export function TitleCard({ title, width }: { title: Summary; width: number | '1
   );
 }
 
-export function TitleRow({ title }: { title: Summary }) {
+type RowProps = {
+  title: Summary;
+  /** Shown instead of the story. */
+  extra?: ReactNode;
+  /** Replaces opening the details page. */
+  onPress?: () => void;
+  onMenu?: () => void;
+  menuLabel?: string;
+};
+
+export function TitleRow({ title, extra, onPress, onMenu, menuLabel }: RowProps) {
+  const content = (
+    <>
+      <Poster path={title.posterPath} name={title.name} width={78} />
+      <View style={styles.rowText}>
+        <Txt variant="heading" numberOfLines={2}>{title.name}</Txt>
+        <Txt variant="small" tone="muted" numberOfLines={1}>
+          {joinFacts([title.type === 'tv' ? 'TV' : null, title.year, title.genres.slice(0, 2).join(', ')])}
+        </Txt>
+        <Score value={title.score} />
+        {extra ?? (title.overview !== '' && <Txt variant="small" tone="muted" numberOfLines={2}>{title.overview}</Txt>)}
+      </View>
+    </>
+  );
   return (
-    <Link href={linkTo(title)} asChild>
-      <Pressable accessibilityRole="link" style={styles.row}>
-        <Poster path={title.posterPath} name={title.name} width={78} />
-        <View style={styles.rowText}>
-          <Txt variant="heading" numberOfLines={2}>{title.name}</Txt>
-          <Txt variant="small" tone="muted" numberOfLines={1}>
-            {joinFacts([title.type === 'tv' ? 'TV' : null, title.year, title.genres.slice(0, 2).join(', ')])}
-          </Txt>
-          <Score value={title.score} />
-          {title.overview !== '' && <Txt variant="small" tone="muted" numberOfLines={2}>{title.overview}</Txt>}
+    <View style={styles.row}>
+      {onPress ? (
+        <Pressable accessibilityRole="button" onPress={onPress} style={styles.rowMain}>{content}</Pressable>
+      ) : (
+        <Link href={linkTo(title)} asChild>
+          <Pressable accessibilityRole="link" style={styles.rowMain}>{content}</Pressable>
+        </Link>
+      )}
+      {/* Beside the link, not inside it, so both work with a keyboard and a screen reader. */}
+      {onMenu && (
+        <View style={styles.menu}>
+          <IconButton name="dots-vertical" label={menuLabel ?? `Options for ${title.name}`} color={colors.muted} onPress={onMenu} />
         </View>
-      </Pressable>
-    </Link>
+      )}
+    </View>
   );
 }
 
@@ -113,6 +139,8 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   row: { flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   personRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  rowMain: { flex: 1, flexDirection: 'row', gap: space.md },
+  menu: { marginVertical: -space.sm, marginRight: -space.sm, marginLeft: -space.sm },
   rowText: { flex: 1, gap: 4 },
   portrait: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised },
 });

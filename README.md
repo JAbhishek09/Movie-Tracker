@@ -2,7 +2,7 @@
 
 A private app for tracking movies and TV and recommending them to friends.
 
-Status: M1 is built (accounts, onboarding, search, title details). Next is M2: watchlist, diary, verdicts and lists.
+Status: M1 is live at https://kyadekhu.expo.app (friends-only test). M2A (watchlist, verdicts, diary) is built. Next is M2B: TV episodes, lists and where to watch.
 
 **Start here: [docs/SETUP.md](docs/SETUP.md)**
 
@@ -16,6 +16,7 @@ Status: M1 is built (accounts, onboarding, search, title details). Next is M2: w
 - [Product requirements](docs/PRD.md)
 - [Decisions that override the PRD](docs/DECISIONS.md)
 - [M1 plan and what changed](docs/M1-PLAN.md)
+- [M2 plan](docs/M2-PLAN.md)
 
 `supabase/tests` holds the database access tests. On an empty Postgres database, run `stub_supabase.sql`, then the migration, then `access_rules.sql`. Never run `stub_supabase.sql` on a real Supabase project.
 

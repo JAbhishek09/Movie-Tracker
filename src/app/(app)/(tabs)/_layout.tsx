@@ -33,10 +33,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="add"
         options={{
-          title: 'Find a title',
-          // Opens search for now. M2 turns this into "add to My Movies or a group".
+          title: 'Add a title',
           tabBarButton: () => (
-            <Pressable accessibilityRole="button" accessibilityLabel="Find a movie or show" onPress={() => router.push('/search')} style={styles.slot}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Add a movie or show" onPress={() => router.push({ pathname: '/search', params: { add: '1' } })} style={styles.slot}>
               <View style={styles.add}><Icon name="plus" size={28} color={colors.white} /></View>
             </Pressable>
           ),

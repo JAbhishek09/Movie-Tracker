@@ -7,6 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import '@/global.css';
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
 import { Empty, ErrorState, Loading } from '@/components/state-view';

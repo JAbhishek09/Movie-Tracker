@@ -12,13 +12,14 @@ export type Summary = {
   genres: string[];
   score: number | null;
   overview: string;
+  /** YYYY-MM-DD */
+  releaseDate: string | null;
 };
 export type Person = { id: number; name: string; photoPath: string | null; knownFor: string };
 export type Details = Summary & {
   backdropPath: string | null;
   runtime: number | null;
   endYear: number | null;
-  releaseDate: string | null;
   language: string | null;
   directors: string[];
   cast: string[];
@@ -36,7 +37,14 @@ export type Episode = {
   airDate: string | null;
   stillPath: string | null;
 };
-export type Page<T> = { items: T[]; page: number; totalPages: number; total: number };
+export type Page<T> = {
+  items: T[];
+  page: number;
+  totalPages: number;
+  total: number;
+  /** Actors and directors matching an "all" search. First page only. */
+  people?: Person[];
+};
 
 export type NewTitle = Omit<Summary, 'id'>;
 export type Deps = {
@@ -128,6 +136,8 @@ type RawDetails = Raw & {
 
 const yearOf = (date?: string | null) => (date && /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null);
 
+const dateOf = (date?: string | null) => (date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null);
+
 export function toTitle(raw: Raw, type: TitleType): NewTitle {
   const ids = raw.genre_ids ?? raw.genres?.map((g) => g.id) ?? [];
   return {
@@ -139,6 +149,7 @@ export function toTitle(raw: Raw, type: TitleType): NewTitle {
     genres: ids.map((id) => GENRE_NAMES[id]).filter((g): g is string => Boolean(g)),
     score: raw.vote_count && raw.vote_average ? Math.round(raw.vote_average * 10) / 10 : null,
     overview: raw.overview ?? '',
+    releaseDate: dateOf(raw.release_date ?? raw.first_air_date),
   };
 }
 
@@ -230,7 +241,15 @@ export async function handle(body: unknown, deps: Deps): Promise<unknown> {
         };
         return people;
       }
-      if (tab === 'all') return page(await tmdb<RawPage<Raw>>('/search/multi', params));
+      if (tab === 'all') {
+        const raw = await tmdb<RawPage<Raw & Partial<RawPerson>>>('/search/multi', params);
+        const people = (raw.results ?? [])
+          // No photo usually means a little-known person who only happens to share the name.
+          .filter((r) => r.media_type === 'person' && !r.adult && r.profile_path)
+          .slice(0, 3)
+          .map((r) => toPerson(r as RawPerson));
+        return { ...(await page(raw)), ...(params.page === 1 && { people }) };
+      }
       return page(await tmdb<RawPage<Raw>>(`/search/${tab}`, params), tab);
     }
 
@@ -342,7 +361,6 @@ function toDetails(raw: RawDetails, saved: Summary, similar: Summary[]): Details
     backdropPath: raw.backdrop_path ?? null,
     runtime: (isMovie ? raw.runtime : raw.episode_run_time?.[0]) || null,
     endYear: isMovie || (raw.status !== 'Ended' && raw.status !== 'Canceled') ? null : yearOf(raw.last_air_date),
-    releaseDate: raw.release_date || raw.first_air_date || null,
     language: raw.spoken_languages?.find((l) => l.iso_639_1 === raw.original_language)?.english_name ?? null,
     directors: isMovie
       ? (raw.credits?.crew ?? []).filter((c) => c.job === 'Director').map((c) => c.name)
