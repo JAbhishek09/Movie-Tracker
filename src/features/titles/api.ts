@@ -1,12 +1,12 @@
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { AppError, type Problem } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 
-import type { Details, Episode, Page, Person, Summary, TitleType } from '../../../supabase/functions/tmdb/handler';
+import type { Availability, Details, Episode, Offer, OfferKind, Page, Person, Season, Service, Summary, TitleType } from '../../../supabase/functions/tmdb/handler';
 
-export type { Details, Episode, Page, Person, Summary, TitleType };
+export type { Availability, Details, Episode, Offer, OfferKind, Page, Person, Season, Service, Summary, TitleType };
 export type SearchTab = 'all' | 'movie' | 'tv' | 'person';
 export type Sort = 'popular' | 'rating' | 'newest';
 export type Filters = { year?: number; language?: string; minScore?: number };
@@ -18,7 +18,7 @@ const problems: Record<string, Problem> = {
   signed_out: 'signed_out',
 };
 
-async function tmdb<T>(body: Record<string, unknown>): Promise<T> {
+export async function tmdb<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('tmdb', { body });
   if (!error) return data as T;
   if (error instanceof FunctionsFetchError) throw new AppError('offline');
@@ -64,12 +64,13 @@ export const useTitle = (type: TitleType, tmdbId: number) =>
     queryFn: () => tmdb<Details>({ action: 'title', type, tmdbId }),
   });
 
-export const useSeason = (tmdbId: number, season: number | undefined) =>
-  useQuery({
+export const seasonQuery = (tmdbId: number, season: number | undefined) =>
+  queryOptions({
     queryKey: ['season', tmdbId, season],
     enabled: season !== undefined,
     queryFn: () => tmdb<Episode[]>({ action: 'season', tmdbId, season }),
   });
+export const useSeason = (tmdbId: number, season: number | undefined) => useQuery(seasonQuery(tmdbId, season));
 
 export const usePerson = (personId: number) =>
   useQuery({

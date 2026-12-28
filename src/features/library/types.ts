@@ -1,10 +1,14 @@
 import type { IconName } from '@/components/icon';
-import type { Summary } from '@/features/titles/api';
+import type { Details, Season, Summary } from '@/features/titles/api';
 import { colors } from '@/theme';
 
 export type Verdict = 'must_watch' | 'worth_it' | 'one_time' | 'skip';
 export type Place = 'home' | 'cinema';
 export type Visibility = 'friends' | 'only_me';
+
+export type EpisodeRef = { season: number; episode: number };
+/** Ticked episode numbers, by season. */
+export type Seen = Record<number, number[]>;
 
 export type LibraryItem = Summary & {
   minutes: number | null;
@@ -15,6 +19,11 @@ export type LibraryItem = Summary & {
   timesWatched: number;
   lastWatchedOn: string | null;
   watchedThisYear: number;
+  episodesSeen: Seen;
+  episodeMinutes: number;
+  lastEpisodeAt: string | null;
+  seasons: Season[];
+  nextEpisode?: Details['nextEpisode'];
   verdict: Verdict | null;
   stars: number | null;
   review: string;
@@ -32,7 +41,10 @@ export type RatingInput = {
   visibility: Visibility;
 };
 export type ViewingInput = { watchedOn: string | null; place: Place | null };
-export type DiaryEntry = ViewingInput & { id: number; title: Summary };
+/** One viewing as the server sends it. */
+export type DiaryRow = ViewingInput & { id: number; title: Summary; season: number | null; episode: number | null; tags: string[] };
+/** What the diary shows: a movie, a whole show, or a day's episodes of one show. */
+export type DiaryEntry = ViewingInput & { ids: number[]; title: Summary; episodes: EpisodeRef[]; tags: string[] };
 
 export const verdicts: { value: Verdict; label: string; icon: IconName; color: string }[] = [
   { value: 'must_watch', label: 'Must Watch', icon: 'fire', color: colors.success },

@@ -18,7 +18,7 @@ export function TitleActions({ title }: { title: Summary }) {
   const { setWatchlist, setFavorite } = useLibraryActions();
   const open = useSheet();
   const action = (icon: IconName, label: string, on: boolean, onPress: () => void) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on, disabled: !ready }}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} aria-selected={on}
       disabled={!ready} onPress={onPress}
       style={({ pressed }) => [styles.action, on && styles.on, (pressed || !ready) && { opacity: 0.55 }]}>
       <Icon name={icon} color={on ? colors.accentText : colors.text} />
@@ -83,6 +83,7 @@ export function MyRecord({ title }: { title: Summary }) {
       ) : (
         <Button kind="outline" icon="note-plus-outline" label="Add a private note" onPress={() => open({ kind: 'note', title })} />
       )}
+      <Button kind="outline" icon="playlist-plus" label="Add to a list" onPress={() => open({ kind: 'lists', title })} />
       {totals && (
         <View style={styles.card}>
           <Txt variant="heading">Everyone’s verdict</Txt>

@@ -14,7 +14,7 @@ export function GenreTile({ genre, selected, onPress }: { genre: Genre; selected
   return (
     <Pressable
       accessibilityRole={picks ? 'checkbox' : 'button'}
-      accessibilityState={picks ? { checked: selected } : undefined}
+      aria-checked={picks ? selected : undefined}
       accessibilityLabel={genre.label}
       onPress={onPress}
       style={({ pressed }) => [styles.tile, wide && styles.wide, selected && styles.selected, pressed && { opacity: 0.7 }]}>

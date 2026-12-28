@@ -16,6 +16,7 @@ export type Summary = {
   releaseDate: string | null;
 };
 export type Person = { id: number; name: string; photoPath: string | null; knownFor: string };
+export type Season = { number: number; name: string; episodeCount: number };
 export type Details = Summary & {
   backdropPath: string | null;
   runtime: number | null;
@@ -27,7 +28,9 @@ export type Details = Summary & {
   boxOffice: number | null;
   trailerKey: string | null;
   episodeCount: number | null;
-  seasons: { number: number; name: string; episodeCount: number }[];
+  seasons: Season[];
+  /** The next episode that has a date. Missing from details saved before M2B. */
+  nextEpisode?: { season: number; number: number; airDate: string } | null;
   similar: Summary[];
 };
 export type Episode = {
@@ -37,6 +40,11 @@ export type Episode = {
   airDate: string | null;
   stillPath: string | null;
 };
+export type Service = { id: number; name: string; logoPath: string | null };
+export type OfferKind = 'stream' | 'free' | 'rent' | 'buy';
+export type Offer = Service & { kind: OfferKind };
+/** `offers` is null when the source could not be reached and nothing was saved. */
+export type Availability = { titleId: number; offers: Offer[] | null; link: string | null };
 export type Page<T> = {
   items: T[];
   page: number;
@@ -46,6 +54,7 @@ export type Page<T> = {
   people?: Person[];
 };
 
+export type SavedOffers = { titleId: number; type: TitleType; tmdbId: number; offers: Offer[] | null; link: string | null; at: string | null };
 export type NewTitle = Omit<Summary, 'id'>;
 export type Deps = {
   token: string | undefined;
@@ -55,6 +64,9 @@ export type Deps = {
   saveTitles: (titles: NewTitle[]) => Promise<Map<string, number>>;
   readDetails: (type: TitleType, tmdbId: number) => Promise<{ details: Details; at: string } | null>;
   saveDetails: (details: Details) => Promise<void>;
+  /** Titles we know, with the last saved offers for that country if there are any. */
+  readOffers: (country: string, titleIds: number[]) => Promise<SavedOffers[]>;
+  saveOffers: (country: string, offers: { titleId: number; offers: Offer[]; link: string | null }[]) => Promise<void>;
   now?: () => number;
 };
 
@@ -67,7 +79,9 @@ export class ApiError extends Error {
 // api.tmdb.org is TMDB's second address for the same API. Some Indian networks
 // block api.themoviedb.org.
 const BASE = 'https://api.tmdb.org/3';
-const FRESH_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const FRESH_MS = 7 * DAY_MS;
+export const MAX_TITLES = 20;
 
 const GENRE_NAMES: Record<number, string> = {
   28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime', 99: 'Documentary',
@@ -115,6 +129,8 @@ type Raw = {
 };
 type RawPage<T> = { results?: T[]; page?: number; total_pages?: number; total_results?: number };
 type RawPerson = { id: number; name: string; profile_path?: string | null; known_for_department?: string };
+type RawService = { provider_id: number; provider_name: string; logo_path?: string | null; display_priorities?: Record<string, number> };
+type RawOffers = { link?: string } & Partial<Record<'flatrate' | 'free' | 'ads' | 'rent' | 'buy', RawService[]>>;
 type RawVideo = { site: string; type: string; key: string; official?: boolean };
 type RawDetails = Raw & {
   backdrop_path?: string | null;
@@ -132,6 +148,7 @@ type RawDetails = Raw & {
   number_of_episodes?: number;
   seasons?: { season_number: number; name: string; episode_count: number }[];
   recommendations?: RawPage<Raw>;
+  next_episode_to_air?: { season_number: number; episode_number: number; air_date?: string | null } | null;
 };
 
 const yearOf = (date?: string | null) => (date && /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null);
@@ -166,6 +183,11 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
     throw new ApiError(400, 'bad_request');
   }
   return value as T;
+}
+
+function countryOf(value: unknown): string {
+  if (typeof value !== 'string' || !/^[A-Z]{2}$/.test(value)) throw new ApiError(400, 'bad_request');
+  return value;
 }
 
 export async function handle(body: unknown, deps: Deps): Promise<unknown> {
@@ -327,6 +349,42 @@ export async function handle(body: unknown, deps: Deps): Promise<unknown> {
       }));
     }
 
+    // Where to watch. TMDB gets this from JustWatch, which must be credited wherever it is shown.
+    case 'offers': {
+      const country = countryOf(input.country);
+      const ids = Array.isArray(input.titleIds) ? [...new Set(input.titleIds.map((id) => whole(id, 1, Number.MAX_SAFE_INTEGER)))] : [];
+      if (ids.length < 1 || ids.length > MAX_TITLES) throw new ApiError(400, 'bad_request');
+      const now = deps.now?.() ?? Date.now();
+      const saved = await deps.readOffers(country, ids);
+      const fresh: { titleId: number; offers: Offer[]; link: string | null }[] = [];
+      const answer = await Promise.all(saved.map(async (title): Promise<Availability> => {
+        const { titleId, offers, link } = title;
+        if (offers && title.at && now - Date.parse(title.at) < DAY_MS) return { titleId, offers, link };
+        try {
+          const raw = await tmdb<{ results?: Record<string, RawOffers> }>(`/${title.type}/${title.tmdbId}/watch/providers`);
+          const found = { titleId, ...toOffers(raw.results?.[country]) };
+          fresh.push(found);
+          return found;
+        } catch (error) {
+          if (error instanceof ApiError && error.code === 'not_configured') throw error;
+          return { titleId, offers, link };
+        }
+      }));
+      if (fresh.length > 0) await deps.saveOffers(country, fresh);
+      return answer;
+    }
+
+    case 'services': {
+      const country = countryOf(input.country);
+      const lists = await Promise.all((['movie', 'tv'] as const).map((type) =>
+        tmdb<{ results?: RawService[] }>(`/watch/providers/${type}`, { watch_region: country })));
+      const rank = (s: RawService) => s.display_priorities?.[country] ?? 999;
+      return [...new Map(lists.flatMap((l) => l.results ?? []).map((s) => [s.provider_id, s])).values()]
+        .sort((a, b) => rank(a) - rank(b))
+        .slice(0, 60)
+        .map(toService);
+    }
+
     case 'person': {
       const personId = whole(input.personId, 1, 2_000_000_000);
       const raw = await tmdb<RawPerson & { combined_credits?: { cast?: Raw[]; crew?: (Raw & { job?: string })[] } }>(
@@ -345,6 +403,20 @@ export async function handle(body: unknown, deps: Deps): Promise<unknown> {
     default:
       throw new ApiError(400, 'bad_request');
   }
+}
+
+const toService = (raw: RawService): Service => ({ id: raw.provider_id, name: raw.provider_name, logoPath: raw.logo_path ?? null });
+
+function toOffers(raw: RawOffers | undefined): { offers: Offer[]; link: string | null } {
+  const kinds: [OfferKind, RawService[] | undefined][] = [
+    ['stream', raw?.flatrate], ['free', raw?.free], ['free', raw?.ads], ['rent', raw?.rent], ['buy', raw?.buy],
+  ];
+  const offers = kinds.flatMap(([kind, services]) => (services ?? []).map((s): Offer => ({ ...toService(s), kind })));
+  return {
+    offers: [...new Map(offers.map((o) => [`${o.kind}:${o.id}`, o])).values()],
+    // Only ever a TMDB page, because the app opens it.
+    link: raw?.link?.startsWith('https://www.themoviedb.org/') ? raw.link : null,
+  };
 }
 
 function toPerson(raw: RawPerson): Person {
@@ -373,6 +445,12 @@ function toDetails(raw: RawDetails, saved: Summary, similar: Summary[]): Details
     seasons: (raw.seasons ?? [])
       .filter((s) => s.season_number > 0 && s.episode_count > 0)
       .map((s) => ({ number: s.season_number, name: s.name, episodeCount: s.episode_count })),
+    nextEpisode: raw.next_episode_to_air?.air_date
+      ? {
+          season: raw.next_episode_to_air.season_number, number: raw.next_episode_to_air.episode_number,
+          airDate: raw.next_episode_to_air.air_date,
+        }
+      : null,
     similar,
   };
 }

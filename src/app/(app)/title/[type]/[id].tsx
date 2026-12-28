@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { ChipRow } from '@/components/chips';
+import { Episodes } from '@/components/episodes';
 import { IconButton } from '@/components/icon';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
@@ -14,7 +14,8 @@ import { Txt } from '@/components/text';
 import { MyRecord, TitleActions } from '@/components/title-actions';
 import { TitleShelf } from '@/components/title-grid';
 import { imageUrl, Poster, Score } from '@/components/titles';
-import { type Details, useSeason, useTitle } from '@/features/titles/api';
+import { WhereToWatch } from '@/components/where-to-watch';
+import { type Details, useTitle } from '@/features/titles/api';
 import { joinFacts, longDate, money, plural, runtime, years } from '@/features/titles/format';
 import { shareText } from '@/lib/share';
 import { useLayout } from '@/lib/use-layout';
@@ -105,6 +106,7 @@ function Body({ title }: { title: Details }) {
       </View>
       {!wide && intro}
       <MyRecord title={title} />
+      <WhereToWatch title={title} />
       {facts.some(([, value]) => value) && (
         <View style={styles.facts}>
           {facts.map(([label, value]) => value && (
@@ -115,7 +117,7 @@ function Body({ title }: { title: Details }) {
           ))}
         </View>
       )}
-      {!isMovie && title.seasons.length > 0 && <Seasons title={title} />}
+      {!isMovie && title.seasons.length > 0 && <Episodes title={title} />}
       {title.similar.length > 0 && (
         <>
           <Txt variant="heading">Similar titles</Txt>
@@ -126,36 +128,6 @@ function Body({ title }: { title: Details }) {
   );
 }
 
-function Seasons({ title }: { title: Details }) {
-  const [season, setSeason] = useState<number | undefined>(title.seasons[0]?.number);
-  const episodes = useSeason(title.tmdbId, season);
-  return (
-    <View style={{ gap: space.md }}>
-      <Txt variant="heading">Episodes</Txt>
-      <View style={styles.bleed}>
-        <ChipRow<number | undefined> label="Season" options={title.seasons.map((s) => ({ value: s.number, label: s.name }))} value={season} onChange={setSeason} />
-      </View>
-      {episodes.isPending ? <Loading /> : episodes.isError ? (
-        <ErrorState error={episodes.error} onRetry={() => void episodes.refetch()} />
-      ) : episodes.data.length === 0 ? (
-        <Txt tone="muted">No episodes listed yet.</Txt>
-      ) : (
-        <View style={styles.facts}>
-          {episodes.data.map((episode) => (
-            <View key={episode.number} style={styles.episode}>
-              <Txt variant="label" tone="muted" style={{ width: 28 }}>{episode.number}</Txt>
-              <View style={{ flex: 1 }}>
-                <Txt variant="label">{episode.name}</Txt>
-                <Txt variant="small" tone="muted">{joinFacts([longDate(episode.airDate), runtime(episode.runtime)])}</Txt>
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   introWide: { maxWidth: 640, gap: space.lg, alignItems: 'flex-start', paddingTop: space.sm },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, height: 230 },
@@ -163,6 +135,4 @@ const styles = StyleSheet.create({
   headline: { flex: 1, gap: 6 },
   facts: { gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   fact: { flexDirection: 'row', gap: space.md },
-  episode: { flexDirection: 'row', gap: space.sm },
-  bleed: { marginHorizontal: -space.lg, flexGrow: 0 },
 });

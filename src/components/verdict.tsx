@@ -36,7 +36,7 @@ export function VerdictPicker({ value, onChange }: { value: Verdict | null; onCh
             key={option.value}
             accessibilityRole="radio"
             accessibilityLabel={option.label}
-            accessibilityState={{ checked: on }}
+            aria-checked={on}
             onPress={() => onChange(option.value)}
             style={[styles.option, on && { borderColor: option.color, backgroundColor: colors.background }]}>
             <Icon name={option.icon} color={on ? option.color : colors.muted} />
@@ -56,7 +56,7 @@ export function StarPicker({ value, onChange }: { value: number | null; onChange
           key={n}
           accessibilityRole="radio"
           accessibilityLabel={n === 1 ? '1 star' : `${n} stars`}
-          accessibilityState={{ checked: value === n }}
+          aria-checked={value === n}
           // Tapping the same star again clears it.
           onPress={() => onChange(value === n ? null : n)}
           style={styles.star}>

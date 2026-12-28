@@ -23,6 +23,7 @@ export default function Settings() {
           <Txt variant="small" tone="muted" numberOfLines={1}>{session?.user.email}</Txt>
         </View>
       </View>
+      <Button kind="outline" icon="television-play" label="My services" onPress={() => router.push('/services')} />
       <Button kind="outline" icon="information-outline" label="About Movie Tracker" onPress={() => router.push('/about')} />
       {asking ? (
         <View style={styles.confirm}>

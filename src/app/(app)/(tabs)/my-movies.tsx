@@ -3,25 +3,29 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { ChipRow } from '@/components/chips';
+import { Chip, ChipRow } from '@/components/chips';
 import { Field } from '@/components/field';
-import { DiaryRow, LibraryList, LibraryRow } from '@/components/library-rows';
+import { DiaryRow, LibraryList, LibraryRow, WatchingRow } from '@/components/library-rows';
+import { ListCards } from '@/components/list-cards';
 import { Header, Screen } from '@/components/screen';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
 import { TitleShelf } from '@/components/title-grid';
 import { VerdictBar } from '@/components/verdict';
-import { today as getToday, useDiary, useLibrary } from '@/features/library/api';
+import { JustWatchCredit } from '@/components/where-to-watch';
+import { today as getToday, useDiary, useLibrary, useTags } from '@/features/library/api';
+import { groupDiary, isWatching } from '@/features/library/episodes';
 import { diaryHeading, isUpcoming, type Kind, listOf, type ListName, type Sort, statsOf, watchTime } from '@/features/library/lists';
 import { type DiaryEntry, type LibraryItem, type Verdict, verdicts } from '@/features/library/types';
+import { includedOn, useAvailability, useMyServices } from '@/features/services/api';
 import { useLayout } from '@/lib/use-layout';
 import { useOnline } from '@/lib/use-online';
 import { colors, radius, space } from '@/theme';
 
-type Tab = 'overview' | ListName | 'diary';
+type Tab = 'overview' | ListName | 'lists' | 'diary';
 const tabs: { value: Tab; label: string }[] = [
   { value: 'overview', label: 'Overview' }, { value: 'watchlist', label: 'Watchlist' }, { value: 'watched', label: 'Watched' },
-  { value: 'favorites', label: 'Favorites' }, { value: 'diary', label: 'Diary' },
+  { value: 'favorites', label: 'Favorites' }, { value: 'lists', label: 'Lists' }, { value: 'diary', label: 'Diary' },
 ];
 const discover = { label: 'Discover movies', onPress: () => router.push('/discover') };
 
@@ -39,6 +43,8 @@ export default function MyMovies() {
         <ErrorState error={library.error} onRetry={() => void library.refetch()} />
       ) : tab === 'overview' ? (
         <Overview items={library.data} show={show} />
+      ) : tab === 'lists' ? (
+        <ListCards />
       ) : tab === 'diary' ? (
         <Diary items={library.data} />
       ) : (
@@ -61,10 +67,11 @@ function Stat({ value, label }: { value: string; label: string }) {
 function Overview({ items, show }: { items: LibraryItem[]; show: (tab: Tab) => void }) {
   const stats = statsOf(items);
   const day = getToday();
-  const watchlist = listOf(items, 'watchlist', { kind: 'all', sort: 'recent', search: '' }, day);
+  const watching = items.filter(isWatching).sort((a, b) => (b.lastEpisodeAt ?? '').localeCompare(a.lastEpisodeAt ?? ''));
+  const watchlist = listOf(items, 'watchlist', { kind: 'all', sort: 'recent', search: '' }, day).filter((item) => !isWatching(item));
   const favorites = listOf(items, 'favorites', { kind: 'all', sort: 'recent', search: '' }, day);
   const rated = Object.values(stats.verdicts).some((count) => count > 0);
-  if (stats.watchlist + stats.watched + stats.favorites === 0) {
+  if (stats.watchlist + stats.watched + stats.favorites + watching.length === 0) {
     return (
       <Empty icon="bookmark-outline" title="Start your collection" action={discover}
         body="Save something to watch, or mark a movie you have already seen." />
@@ -84,6 +91,12 @@ function Overview({ items, show }: { items: LibraryItem[]; show: (tab: Tab) => v
             <Stat value={String(stats.favorites)} label="Favorites" />
             <Stat value={watchTime(stats.minutes)} label="Watch time" />
           </View>
+          {watching.length > 0 && (
+            <View style={{ gap: space.md }}>
+              <Txt variant="heading">Continue watching</Txt>
+              {watching.slice(0, 5).map((item) => <WatchingRow key={item.id} item={item} today={day} />)}
+            </View>
+          )}
           {rated && (
             <View style={styles.card}>
               <Txt variant="heading">Your verdicts</Txt>
@@ -130,7 +143,14 @@ function List({ list, items }: { list: ListName; items: LibraryItem[] }) {
   const [verdict, setVerdict] = useState<Verdict | undefined>();
   const day = getToday();
   const everything = listOf(items, list, { kind: 'all', sort: 'recent', search: '' }, day);
-  const shown = listOf(items, list, { kind, sort, search, verdict }, day);
+  const [onMine, setOnMine] = useState(false);
+  const mine = useMyServices().data;
+  const services = (mine && mine.services[mine.country]) ?? [];
+  const filtering = list === 'watchlist' && onMine && services.length > 0;
+  const available = useAvailability(mine?.country, everything.map((item) => item.id), filtering);
+  const where = new Map((available.data ?? []).map((a) => [a.titleId, includedOn(a.offers, services).join(', ')]));
+  const unchecked = (available.data ?? []).filter((a) => a.offers === null).length;
+  const shown = listOf(items, list, { kind, sort, search, verdict }, day).filter((item) => !filtering || where.get(item.id));
   const ready = shown.filter((item) => !isUpcoming(item, day));
   const stats = statsOf(items);
 
@@ -150,6 +170,7 @@ function List({ list, items }: { list: ListName; items: LibraryItem[] }) {
       items={shown}
       list={list}
       today={day}
+      where={filtering ? where : undefined}
       header={
         <View style={styles.tools}>
           {list === 'watched' && (
@@ -172,10 +193,19 @@ function List({ list, items }: { list: ListName; items: LibraryItem[] }) {
                 options={[{ value: undefined, label: 'Any verdict' }, ...verdicts.map((v) => ({ value: v.value as Verdict | undefined, label: v.label }))]} />
             </View>
           )}
+          {list === 'watchlist' && (
+            <View style={styles.services}>
+              <Chip label="On my services" selected={filtering} onPress={() => (services.length > 0 ? setOnMine(!onMine) : router.push('/services'))} />
+              {filtering && <JustWatchCredit />}
+            </View>
+          )}
+          {filtering && unchecked > 0 && <Txt variant="small" tone="muted">{unchecked} could not be checked right now.</Txt>}
           {list === 'watchlist' && ready.length > 1 && <Button kind="outline" icon="shuffle-variant" label="Pick one for me" onPress={shuffle} />}
         </View>
       }
-      empty={<Empty icon="magnify-close" title="No matches" body="Nothing here fits that search or filter." />}
+      empty={filtering && available.isPending ? <Loading label="Checking your services" />
+        : filtering && available.isError ? <ErrorState error={available.error} onRetry={() => void available.refetch()} />
+          : <Empty icon="magnify-close" title="No matches" body={filtering ? 'Nothing here is on your services right now.' : 'Nothing here fits that search or filter.'} />}
     />
   );
 }
@@ -183,17 +213,19 @@ function List({ list, items }: { list: ListName; items: LibraryItem[] }) {
 type Line = { key: string; heading: string } | { key: string; entry: DiaryEntry };
 
 function Diary({ items }: { items: LibraryItem[] }) {
-  const diary = useDiary();
+  const [tag, setTag] = useState<string | undefined>();
+  const diary = useDiary(tag);
+  const tags = useTags().data ?? [];
   if (diary.isPending) return <Loading />;
   if (!diary.data) return <ErrorState error={diary.error} onRetry={() => void diary.refetch()} />;
 
   const lines: Line[] = [];
   let last = '';
-  for (const entry of new Map(diary.data.pages.flat().map((e) => [e.id, e])).values()) {
+  for (const entry of groupDiary(diary.data.pages.flat())) {
     const heading = diaryHeading(entry.watchedOn ?? '');
     if (heading !== last) lines.push({ key: `h-${heading}`, heading });
     last = heading;
-    lines.push({ key: String(entry.id), entry });
+    lines.push({ key: String(entry.ids[0]), entry });
   }
   return (
     <FlatList
@@ -204,7 +236,13 @@ function Diary({ items }: { items: LibraryItem[] }) {
       ) : (
         <DiaryRow entry={line.entry} item={items.find((i) => i.id === line.entry.title.id)} />
       ))}
-      ListEmptyComponent={
+      ListHeaderComponent={tags.length > 0 || tag ? (
+        <View style={styles.bleed}>
+          <ChipRow<string | undefined> label="Tag" value={tag} onChange={setTag}
+            options={[{ value: undefined, label: 'Everything' }, ...[...new Set([...tags, ...(tag ? [tag] : [])])].map((t) => ({ value: t as string | undefined, label: `#${t}` }))]} />
+        </View>
+      ) : undefined}
+      ListEmptyComponent={tag ? <Empty icon="tag-outline" title="Nothing with this tag" body="Pick another tag, or show everything." /> :
         <Empty icon="calendar-blank-outline" title="Your diary is empty" body="Everything you watch, day by day, will appear here." action={discover} />
       }
       onEndReachedThreshold={0.6}
@@ -229,4 +267,5 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tools: { gap: space.md, padding: 6, paddingBottom: space.sm },
   bleed: { marginHorizontal: -space.lg },
+  services: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
 });

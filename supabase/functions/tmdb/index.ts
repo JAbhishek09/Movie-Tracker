@@ -1,6 +1,6 @@
 import { withSupabase } from 'npm:@supabase/server@1';
 
-import { ApiError, type Details, handle } from './handler.ts';
+import { ApiError, type Details, handle, type Offer, type TitleType } from './handler.ts';
 
 const CALLS_PER_MINUTE = 60;
 
@@ -46,6 +46,30 @@ export default {
         saveDetails: async (details) => {
           const { error } = await db
             .from('titles').update({ details, details_at: new Date().toISOString() }).eq('id', details.id);
+          if (error) throw error;
+        },
+        readOffers: async (country, titleIds) => {
+          const [titles, offers] = await Promise.all([
+            db.from('titles').select('id, type, tmdb_id').in('id', titleIds),
+            db.from('title_providers').select('title_id, offers, link, checked_at').eq('country', country).in('title_id', titleIds),
+          ]);
+          if (titles.error) throw titles.error;
+          if (offers.error) throw offers.error;
+          const byTitle = new Map(offers.data.map((row) => [row.title_id as number, row]));
+          return titles.data.map((title) => {
+            const row = byTitle.get(title.id as number);
+            return {
+              titleId: title.id as number, type: title.type as TitleType, tmdbId: title.tmdb_id as number,
+              offers: (row?.offers ?? null) as Offer[] | null, link: (row?.link ?? null) as string | null,
+              at: (row?.checked_at ?? null) as string | null,
+            };
+          });
+        },
+        saveOffers: async (country, rows) => {
+          const { error } = await db.from('title_providers').upsert(
+            rows.map((r) => ({ title_id: r.titleId, country, offers: r.offers, link: r.link, checked_at: new Date().toISOString() })),
+            { onConflict: 'title_id,country' },
+          );
           if (error) throw error;
         },
       });

@@ -56,7 +56,7 @@ export default function TasteStep() {
           {titles.map((title) => {
             const selected = picked.includes(title.id);
             return (
-              <Pressable key={title.id} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}
+              <Pressable key={title.id} accessibilityRole="checkbox" aria-checked={selected}
                 accessibilityLabel={`${title.name}, ${title.year ?? 'year unknown'}`} onPress={() => toggle(title.id)} style={styles.item}>
                 <View style={[styles.ring, selected && styles.selected]}>
                   <Poster path={title.posterPath} name={title.name} width="100%" />

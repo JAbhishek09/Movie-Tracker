@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
+import { episodeLabel, episodesLabel, episodeTotal, isWatching, nextUp, seenCount, waitingFor } from '@/features/library/episodes';
 import type { ListName } from '@/features/library/lists';
 import { useSheet } from '@/features/library/sheets';
 import type { DiaryEntry, LibraryItem } from '@/features/library/types';
@@ -9,6 +10,7 @@ import { PAGE, useLayout } from '@/lib/use-layout';
 import { colors, space } from '@/theme';
 
 import { Icon } from './icon';
+import { ProgressBar } from './progress-bar';
 import { Txt } from './text';
 import { TitleRow } from './titles';
 import { Stars, VerdictBadge } from './verdict';
@@ -46,7 +48,28 @@ function contextOf(item: LibraryItem, list: ListName, today: string) {
   return added ? `Added ${added}` : '';
 }
 
-export function LibraryRow({ item, list, today }: { item: LibraryItem; list: ListName; today: string }) {
+/** How far into a show you are, and what comes next. */
+function Progress({ item, today }: { item: LibraryItem; today: string }) {
+  if (!isWatching(item)) return null;
+  const count = seenCount(item.episodesSeen);
+  const total = Math.max(episodeTotal(item.seasons), count);
+  const next = nextUp(item.seasons, item.episodesSeen);
+  const waiting = waitingFor(next, item.nextEpisode, today);
+  return (
+    <View style={{ gap: 5, paddingVertical: 3 }}>
+      <Txt variant="small">{joinFacts([`${count} of ${total} watched`, waiting ? `Up to date, next on ${longDate(waiting.airDate)}` : next ? `Next: ${episodeLabel(next.season, next.episode)}` : 'All episodes seen'])}</Txt>
+      <ProgressBar value={count} total={total} />
+    </View>
+  );
+}
+
+export function WatchingRow({ item, today }: { item: LibraryItem; today: string }) {
+  const open = useSheet();
+  return <TitleRow title={item} onMenu={() => open({ kind: 'actions', title: item })} extra={<Progress item={item} today={today} />} />;
+}
+
+type LibraryRowProps = { item: LibraryItem; list: ListName; today: string; where?: string };
+export function LibraryRow({ item, list, today, where }: LibraryRowProps) {
   const open = useSheet();
   return (
     <TitleRow
@@ -55,6 +78,8 @@ export function LibraryRow({ item, list, today }: { item: LibraryItem; list: Lis
       extra={
         <>
           <Mine item={item} />
+          <Progress item={item} today={today} />
+          {where && <Txt variant="small" tone="accentText">On {where}</Txt>}
           <Txt variant="small" tone="muted">{contextOf(item, list, today)}</Txt>
         </>
       }
@@ -71,7 +96,7 @@ export function DiaryRow({ entry, item }: { entry: DiaryEntry; item?: LibraryIte
       onMenu={() => open({ kind: 'entry', entry })}
       extra={
         <>
-          {item && <Mine item={item} />}
+          {entry.episodes.length > 0 ? <Txt variant="small">{episodesLabel(entry.episodes)}</Txt> : item && <Mine item={item} />}
           <View style={styles.line}>
             <Txt variant="small" tone="muted">{longDate(entry.watchedOn)}</Txt>
             {entry.place && (
@@ -81,14 +106,15 @@ export function DiaryRow({ entry, item }: { entry: DiaryEntry; item?: LibraryIte
               </View>
             )}
           </View>
+          {entry.tags.length > 0 && <Txt variant="small" tone="accentText">{entry.tags.map((tag) => `#${tag}`).join('  ')}</Txt>}
         </>
       }
     />
   );
 }
 
-type ListProps = { items: LibraryItem[]; list: ListName; today: string; header: ReactElement; empty: ReactElement };
-export function LibraryList({ items, list, today, header, empty }: ListProps) {
+type ListProps = { items: LibraryItem[]; list: ListName; today: string; header: ReactElement; empty: ReactElement; where?: Map<number, string> };
+export function LibraryList({ items, list, today, header, empty, where }: ListProps) {
   const columns = useLayout().wide ? 2 : 1;
   return (
     <FlatList
@@ -97,7 +123,7 @@ export function LibraryList({ items, list, today, header, empty }: ListProps) {
       numColumns={columns}
       keyExtractor={(item) => String(item.id)}
       renderItem={({ item }) => (
-        <View style={{ width: `${100 / columns}%`, padding: 6 }}><LibraryRow item={item} list={list} today={today} /></View>
+        <View style={{ width: `${100 / columns}%`, padding: 6 }}><LibraryRow item={item} list={list} today={today} where={where?.get(item.id)} /></View>
       )}
       ListHeaderComponent={header}
       ListEmptyComponent={empty}

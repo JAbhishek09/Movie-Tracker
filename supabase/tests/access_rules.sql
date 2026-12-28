@@ -181,6 +181,69 @@ select t.refused('select public.log_viewing(1)', 'no saves before the age check 
 select t.refused($$select public.save_note(1, 'x')$$, 'no saves before the age check (note)');
 reset role;
 
+-- M2B: episodes, lists, tags, services
+create temp table made (list_id bigint, ids json, gone json); grant all on made to authenticated;
+insert into made default values;
+set role anon;
+select t.sign_in(null);
+select t.refused('select * from public.' || x, 'signed out: cannot read ' || x)
+  from unnest(array['lists', 'list_items', 'tags', 'viewing_tags', 'user_services', 'title_providers']) x;
+select t.refused('select public.' || x || '()', 'signed out: cannot call ' || x) from unnest(array['my_lists', 'my_diary', 'my_tags', 'my_services']) x;
+reset role;
+set role authenticated;
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+update made set ids = public.log_episodes(2, '[{"season":1,"episode":1,"minutes":58},{"season":1,"episode":2,"minutes":48}]', current_date);
+select t.ok((select json_array_length(ids) = 2 from made), 'two episodes are ticked');
+select t.ok(json_array_length(public.log_episodes(2, '[{"season":1,"episode":2},{"season":1,"episode":3}]')) = 1, 'an episode is never ticked twice');
+select t.ok((select j -> 'episodesSeen' ->> '1' = '[1, 2, 3]' and (j ->> 'episodeMinutes')::int = 106 and (j ->> 'timesWatched')::int = 1
+  from json_array_elements(public.my_library()) j where (j ->> 'id')::int = 2), 'progress is counted apart from whole-show viewings');
+select t.ok((select count(*) = 2 from json_array_elements(public.my_diary()) d where d ->> 'episode' is not null), 'an episode with no date stays out of the diary');
+select t.refused($$select public.log_episodes(1, '[{"season":1,"episode":1}]')$$, 'a movie has no episodes');
+select t.refused($$select public.log_episodes(2, '[]')$$, 'an empty episode list is refused');
+select t.refused($$select public.log_episodes(2, '[{"season":2,"episode":1}]', current_date + 2)$$, 'a future episode date is refused');
+select public.set_viewing_tags(array(select json_array_elements_text(ids)::bigint), array['With dad', ' Weekend ', 'with DAD']) from made;
+select t.ok(json_array_length(public.my_tags()) = 2 and lower(public.my_tags() ->> 0) = 'weekend', 'tags ignore case and spaces');
+select t.ok(json_array_length(public.my_diary(0, 'weekend')) = 2 and json_array_length(public.my_diary(0, 'nope')) = 0, 'the diary filters by tag');
+select t.refused($$select public.set_viewing_tags(array[1], array(select 'tag' || g from generate_series(1, 11) g))$$, 'more than 10 tags is refused');
+update made set gone = public.delete_viewings(array(select json_array_elements_text(ids)::bigint));
+select t.ok(json_array_length(public.my_diary(0, 'weekend')) = 0 and public.my_tags()::text = '[]', 'deleting entries removes tags nobody uses');
+select public.restore_viewings(gone::jsonb) from made;
+select t.ok(json_array_length(public.my_diary(0, 'weekend')) = 2, 'undo brings back the entries and their tags');
+update made set list_id = public.save_list(' Rainy days ', 'Cosy');
+select public.add_to_list(list_id, 1), public.add_to_list(list_id, 2, 'Start here') from made;
+select public.order_list(list_id, array[2, 1]) from made;
+select t.ok((select l ->> 'name' = 'Rainy days' and l -> 'items' -> 0 -> 'title' ->> 'name' = 'Breaking Bad' and l -> 'items' -> 0 ->> 'note' = 'Start here'
+  from json_array_elements(public.my_lists()) l), 'a list keeps its order and notes');
+select t.refused($$select public.save_list('  ')$$, 'a list needs a name');
+select public.set_my_services('IN', array[8, 119, 8]);
+select public.set_my_services('US', array[8]);
+select t.ok(public.my_services() ->> 'country' = 'US' and public.my_services() -> 'services' ->> 'IN' = '[8, 119]', 'services are kept for each country');
+select t.refused($$select public.set_my_services('India', array[8])$$, 'a made-up country is refused');
+select t.refused('select * from public.title_providers', 'where-to-watch data is only for the server');
+select t.sign_in('00000000-0000-0000-0000-00000000000b');
+select t.ok((select count(*) = 0 from public.lists) and (select count(*) = 0 from public.list_items) and (select count(*) = 0 from public.tags)
+  and (select count(*) = 0 from public.viewing_tags) and (select count(*) = 0 from public.user_services), 'B, a friend of A, cannot read A''s lists, tags or services');
+select t.ok(public.my_lists()::text = '[]' and public.my_diary()::text = '[]', 'B''s lists and diary do not include A''s');
+select t.refused('select public.add_to_list(list_id, 1) from made', 'B cannot add to A''s list');
+select t.refused('select public.order_list(list_id, array[1, 2]) from made', 'B cannot reorder A''s list');
+select t.refused('select public.save_list(''Mine'', '''', list_id) from made', 'B cannot rename A''s list');
+select t.refused('delete from public.lists', 'B cannot delete A''s lists');
+select t.refused('delete from public.list_items', 'B cannot remove titles from A''s list');
+select t.refused($$update public.list_items set note = 'x'$$, 'B cannot edit notes in A''s list');
+select t.refused('insert into public.list_items (list_id, title_id, position) select list_id, 1, 9 from made', 'list items cannot be written directly');
+select t.refused('select public.delete_viewings(array(select generate_series(1, 200)))', 'B cannot delete A''s episodes');
+select public.set_viewing_tags(array(select generate_series(1, 200)), array['mine']);
+select t.ok(public.my_tags()::text = '[]', 'B cannot tag A''s diary');
+select t.refused($$insert into public.user_services (country, service_id) values ('IN', 8)$$, 'services cannot be written directly');
+select t.sign_in('00000000-0000-0000-0000-00000000000a');
+select t.ok(json_array_length(public.my_diary(0, 'weekend')) = 2, 'A''s tags are untouched');
+select t.sign_in('00000000-0000-0000-0000-0000000000f1');
+select t.refused($$select public.log_episodes(2, '[{"season":1,"episode":1}]')$$, 'no saves before the age check (episodes)');
+select t.refused($$select public.save_list('x')$$, 'no saves before the age check (lists)');
+select t.refused($$select public.restore_viewings('[{"title":1}]')$$, 'no saves before the age check (undo)');
+select t.refused($$select public.set_my_services('IN', array[8])$$, 'no saves before the age check (services)');
+reset role;
+
 -- Request limit
 set role service_role;
 select t.ok(public.use_tmdb_quota('00000000-0000-0000-0000-00000000000a', 2), 'call 1 of 2 passes');
@@ -192,4 +255,6 @@ delete from auth.users;
 select t.ok((select count(*) = 0 from public.profiles) and (select count(*) = 0 from public.library_entries)
   and (select count(*) = 0 from public.connections)
   and (select count(*) = 0 from public.viewings) and (select count(*) = 0 from public.ratings)
-  and (select count(*) = 0 from public.notes), 'deleting an account removes its data');
+  and (select count(*) = 0 from public.notes)
+  and (select count(*) = 0 from public.lists) and (select count(*) = 0 from public.list_items) and (select count(*) = 0 from public.tags)
+  and (select count(*) = 0 from public.user_services), 'deleting an account removes its data');
