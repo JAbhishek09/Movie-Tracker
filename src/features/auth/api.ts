@@ -1,6 +1,7 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 
+import { env } from '@/lib/env';
 import { profileKey } from '@/lib/keys';
 import { queryClient } from '@/lib/query';
 import { supabase } from '@/lib/supabase';
@@ -12,8 +13,10 @@ const clean = (email: string) => email.trim().toLowerCase();
 /** Returns true when the account still needs its email verified. */
 export async function signUp(email: string, password: string): Promise<boolean> {
   const { data, error } = await supabase.auth.signUp({ email: clean(email), password });
-  // A registered email gets the same answer as a new one.
-  if (error && error.code !== 'user_already_exists' && error.code !== 'email_exists') throw error;
+  const taken = error?.code === 'user_already_exists' || error?.code === 'email_exists';
+  // With codes on, a registered email gets the same answer as a new one. With codes off,
+  // no email will ever come, so say what is wrong instead of asking for a code.
+  if (error && !(taken && env.emailCodes)) throw error;
   return !data.session;
 }
 
