@@ -32,11 +32,11 @@ The dry run should list only the `m1_accounts_and_titles` file. Choose **Yes** w
 
 ## 3. Connect movie data
 
-Run this in your own terminal, with your TMDB **API Read Access Token** (the long one) in place of the capitals:
+Create the file `supabase/functions/.env` (Git ignores it) with one line: `TMDB_TOKEN=` followed by your TMDB **API Read Access Token**, the long one. Never put it in the main `.env`. Then run:
 
 ```
-npx supabase secrets set TMDB_TOKEN=YOUR_TOKEN
-npx supabase functions deploy tmdb --use-api
+npx supabase secrets set --env-file supabase/functions/.env --remote=YOUR_PROJECT_REF
+npx supabase functions deploy tmdb --use-api --remote=YOUR_PROJECT_REF
 ```
 
 You can do this later. Until then, screens with movies say "Movie data is not set up yet", and you can skip the taste step.

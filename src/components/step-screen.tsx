@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
+import { BackHandler } from 'react-native';
 
 import { ONBOARDING_STEPS } from '@/features/onboarding/steps';
 
@@ -11,7 +11,7 @@ import { Txt } from './text';
 type Props = {
   step: number;
   children: ReactNode;
-  back?: '/onboarding/profile' | '/onboarding/genres' | '/onboarding/taste' | '/onboarding/people';
+  onBack?: () => void;
   action: { label: string; onPress: () => void; disabled?: boolean };
   onSkip?: () => void;
   note?: string;
@@ -19,13 +19,22 @@ type Props = {
   error: string | null;
 };
 
-export function StepScreen({ step, children, back, action, onSkip, note, busy, error }: Props) {
+export function StepScreen({ step, children, onBack, action, onSkip, note, busy, error }: Props) {
+  // Android's back button goes to the previous step instead of leaving the app.
+  useEffect(() => {
+    if (!onBack) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBack();
+      return true;
+    });
+    return () => listener.remove();
+  }, [onBack]);
+
   return (
     <Screen
       header={
         <Header
-          // Replace, because someone resuming here has no earlier screen to go back to.
-          onBack={back ? () => router.replace(back) : undefined}
+          onBack={onBack}
           center={<Progress step={step} total={ONBOARDING_STEPS} />}
         />
       }

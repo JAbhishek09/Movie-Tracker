@@ -17,7 +17,7 @@ const MINIMUM = 3;
 export default function GenresStep() {
   const saved = useQuery({ queryKey: ['my-genres'], queryFn: loadGenres });
   const [changed, setChanged] = useState<string[] | null>(null);
-  const { busy, error, go } = useStep('taste');
+  const { busy, error, go, back } = useStep('taste');
   const picked = changed ?? saved.data ?? [];
 
   const toggle = (slug: string) =>
@@ -29,7 +29,7 @@ export default function GenresStep() {
     });
 
   return (
-    <StepScreen step={5} back="/onboarding/profile" busy={busy} error={error} onSkip={() => void go()}
+    <StepScreen step={5} onBack={() => back('profile')} busy={busy} error={error} onSkip={() => void go()}
       note={`${picked.length} selected`}
       action={{ label: 'Continue', disabled: picked.length < MINIMUM, onPress: () => void next() }}>
       <Txt variant="hero" center>What kind of movies do you <Txt variant="hero" tone="accentText">love?</Txt></Txt>

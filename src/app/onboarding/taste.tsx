@@ -23,7 +23,7 @@ export default function TasteStep() {
   const query = useDebounced(search.trim(), 400);
   const saved = useQuery({ queryKey: ['my-favorites'], queryFn: loadFavoriteIds });
   const [changed, setChanged] = useState<number[] | null>(null);
-  const { busy, error, go } = useStep('people');
+  const { busy, error, go, back } = useStep('people');
   const picked = changed ?? saved.data ?? [];
 
   const popular = useBrowse(undefined, 'movie', 'rating');
@@ -40,7 +40,7 @@ export default function TasteStep() {
     });
 
   return (
-    <StepScreen step={6} back="/onboarding/genres" busy={busy} error={error} onSkip={() => void go()}
+    <StepScreen step={6} onBack={() => back('genres')} busy={busy} error={error} onSkip={() => void go()}
       note={`${plural(picked.length, 'title')} selected`}
       action={{ label: 'Continue', disabled: picked.length === 0 || !saved.isSuccess, onPress: () => void next() }}>
       <Txt variant="hero" center>What movies do you <Txt variant="hero" tone="accentText">love?</Txt></Txt>

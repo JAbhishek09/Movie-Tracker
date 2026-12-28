@@ -27,7 +27,7 @@ export default function PeopleStep() {
   const [search, setSearch] = useState('');
   const [copied, setCopied] = useState(false);
   const term = useDebounced(cleanUsername(search), 400);
-  const { busy, error, setError, go } = useStep('summary');
+  const { busy, error, setError, go, back } = useStep('summary');
 
   const mine = useQuery({ queryKey: ['my-people'], queryFn: myPeople });
   const found = useQuery({ queryKey: ['people-search', term], enabled: term.length >= 3, queryFn: () => searchPeople(term) });
@@ -75,7 +75,7 @@ export default function PeopleStep() {
   };
 
   return (
-    <StepScreen step={7} back="/onboarding/taste" busy={busy}
+    <StepScreen step={7} onBack={() => back('taste')} busy={busy}
       error={error ?? (add.isError ? problemText[problemOf(add.error)].body : null)}
       note={plural(people.length, 'person', 'people')} onSkip={people.length === 0 ? () => void go() : undefined}
       action={{ label: 'Continue', onPress: () => void go() }}>

@@ -5,7 +5,7 @@ import { SideNav } from '@/components/side-nav';
 import { useLayout } from '@/lib/use-layout';
 import { colors } from '@/theme';
 
-export const unstable_settings = { initialRouteName: '(tabs)' };
+export const unstable_settings = { anchor: '(tabs)' };
 
 export default function Layout() {
   const { wide } = useLayout();
