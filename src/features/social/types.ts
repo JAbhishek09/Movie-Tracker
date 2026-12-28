@@ -9,8 +9,8 @@ export type Recommendation = {
   status: RecommendationStatus; createdAt: string; readAt: string | null;
 };
 export type Notice = {
-  id: number; kind: 'friend_request' | 'friend_accepted' | 'recommendation' | 'recommendation_watched';
-  actor: Person; title: Summary | null; recommendationId: number | null; createdAt: string; readAt: string | null;
+  id: number; kind: 'friend_request' | 'friend_accepted' | 'recommendation' | 'recommendation_watched' | 'review_liked' | 'review_commented' | 'review_replied';
+  actor: Person; title: Summary | null; recommendationId: number | null; author: string | null; createdAt: string; readAt: string | null;
 };
 export type PersonPage = {
   person: Person; state: PersonState | 'me'; bio: string | null; joinedAt: string | null; friendsSince: string | null;
@@ -45,5 +45,8 @@ export function noticeText(notice: Notice) {
     case 'friend_accepted': return `${notice.actor.name} accepted your friend request`;
     case 'recommendation': return `${notice.actor.name} recommended ${title}`;
     case 'recommendation_watched': return `${notice.actor.name} watched ${title}, which you recommended`;
+    case 'review_liked': return `${notice.actor.name} liked your review of ${title}`;
+    case 'review_commented': return `${notice.actor.name} commented on your review of ${title}`;
+    case 'review_replied': return `${notice.actor.name} replied on their review of ${title}`;
   }
 }

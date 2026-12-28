@@ -189,7 +189,7 @@ function RateSheet({ title, withViewing, onClose }: { title: Summary; withViewin
       <Txt variant="label">Who can see your verdict?</Txt>
       <ChipRow<Visibility> wrap label="Who can see it" value={visibility} onChange={setVisibility}
         options={[{ value: 'friends', label: 'Friends' }, { value: 'only_me', label: 'Only me' }]} />
-      {visibility === 'friends' && <Txt variant="small" tone="muted">Friends will see it once sharing arrives in a later update. Until then, only you can.</Txt>}
+      {visibility === 'friends' && <Txt variant="small" tone="muted">Your friends can see your verdict, stars and review. Your diary stays private.</Txt>}
     </Sheet>
   );
 }

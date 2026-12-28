@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useSession } from '@/features/auth/session';
+import type { Visibility } from '@/features/library/types';
 import type { Summary } from '@/features/titles/api';
 import { cache } from '@/lib/cache';
 import { problemOf, problemText } from '@/lib/errors';
@@ -9,7 +10,7 @@ import { call, supabase } from '@/lib/supabase';
 import { useToast } from '@/lib/toast';
 
 export type ListItem = { note: string; position: number; title: Summary };
-export type CustomList = { id: number; name: string; description: string; items: ListItem[] };
+export type CustomList = { id: number; name: string; description: string; visibility: Visibility; items: ListItem[] };
 
 const key = (userId: string | undefined) => ['lists', userId] as const;
 
@@ -39,8 +40,8 @@ export function useListActions() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: key(userId) });
   const report = (error: unknown) => toast(problemText[problemOf(error)].body);
 
-  const saveList = async (name: string, description: string, list?: number) => {
-    const id = await call<number>('save_list', { p_name: name, p_description: description, p_list: list ?? null });
+  const saveList = async (name: string, description: string, visibility: Visibility, list?: number) => {
+    const id = await call<number>('save_list', { p_name: name, p_description: description, p_list: list ?? null, p_visibility: visibility });
     await refresh();
     return id;
   };

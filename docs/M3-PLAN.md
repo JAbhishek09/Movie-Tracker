@@ -1,6 +1,6 @@
 # M3 plan: Friends
 
-**Status: approved. M3A is built. M3B is next.**
+**Status: approved. M3A is live. M3B is built.**
 
 **Done when:** two friends can connect, recommend a title to each other, see it in an inbox, act on it, and see each other's verdicts. Either one can block the other.
 
@@ -80,6 +80,15 @@ Like M2, it ships in two parts. Each is tested and deployed before the next one 
 - **Profiles of people who are not friends** show only name, username and photo.
 - **Invite links** (`/u/username`) are remembered on the device while someone signs up.
 - **New data** arrives within a minute while the app is open. There is no phone notification yet.
+
+**While building M3B**
+
+- **Likes and comments** work on any shared verdict, with or without a written review.
+- **Comments** can be seen by all friends of the review's author, even if they are not friends with each other. A person's comments are hidden once they are no longer friends with the author, and from anyone they blocked or who blocked them.
+- **The author's answer** is announced to every friend who commented.
+- **Removing a verdict** also removes its likes and comments, and Undo does not bring those back. Switching it to "Only me" hides them instead.
+- **Lists** start as "Only me". Sharing one also shows the notes in it.
+- **Limits:** 100 comments and 300 likes a day.
 
 ## 7. Choices confirmed by the owner
 

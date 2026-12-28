@@ -6,17 +6,21 @@ import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon';
 import { RecommendationCard } from '@/components/recommendations';
+import { RatedTitle, SharedListCard } from '@/components/reviews';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
 import { TitleRow } from '@/components/titles';
 import { usePersonPage, useRecommendations, useSocialActions } from '@/features/social/api';
+import { useFriendShares } from '@/features/social/reviews';
 import { firstName, type PersonPage } from '@/features/social/types';
 import { joinFacts, longDate, timeAgo } from '@/features/titles/format';
 import { problemOf } from '@/lib/errors';
 import { useAction } from '@/lib/use-action';
 import { space } from '@/theme';
+
+const FEW = 5;
 
 export default function PersonScreen() {
   const { username = '' } = useLocalSearchParams<{ username: string }>();
@@ -38,6 +42,9 @@ function Body({ page }: { page: PersonPage }) {
   const { connect, disconnect } = useSocialActions();
   const { busy, run } = useAction(() => '');
   const act = (action: () => Promise<unknown>) => () => void run(async () => { await action(); });
+  const shares = useFriendShares(person.id, state === 'friends');
+  const reviews = shares.data?.reviews ?? [];
+  const [all, setAll] = useState(false);
   const received = (useRecommendations().data ?? []).filter((r) => r.sender.id === person.id && r.status !== 'dismissed');
   return (
     <>
@@ -68,6 +75,20 @@ function Body({ page }: { page: PersonPage }) {
       {state === 'friends' && (
         <>
           <Button icon="send" label={`Recommend something to ${firstName(person)}`} onPress={() => router.push({ pathname: '/search', params: { to: person.id } })} />
+          <Txt variant="heading">Verdicts</Txt>
+          {shares.isPending ? <Loading /> : !shares.data ? <ErrorState error={shares.error} onRetry={() => void shares.refetch()} />
+            : reviews.length === 0 ? <Txt tone="muted">{firstName(person)} has not shared any yet.</Txt> : (
+              <>
+                {reviews.slice(0, all ? undefined : FEW).map((r) => <RatedTitle key={r.title.id} author={person} title={r.title} review={r.review} />)}
+                {!all && reviews.length > FEW && <Button kind="link" label={`Show all ${reviews.length}`} onPress={() => setAll(true)} />}
+              </>
+            )}
+          {shares.data && shares.data.lists.length > 0 && (
+            <>
+              <Txt variant="heading">Lists</Txt>
+              {shares.data.lists.map((list) => <SharedListCard key={list.id} list={list} />)}
+            </>
+          )}
           <Txt variant="heading">They recommended</Txt>
           {received.length > 0 ? received.map((item) => <RecommendationCard key={item.id} item={item} />) : <Txt tone="muted">Nothing yet.</Txt>}
           <Txt variant="heading">You recommended</Txt>
@@ -109,7 +130,7 @@ function ManageSheet({ page, onClose }: { page: PersonPage; onClose: () => void 
     }>
       <Txt tone="muted">
         {asking === 'remove'
-          ? 'You will not be able to recommend titles to each other. They will not be told.'
+          ? 'You will no longer see each other’s verdicts and lists, or be able to recommend titles. They will not be told.'
           : 'You will stop being friends. They will not be able to find you, add you or recommend anything to you. They will not be told.'}
       </Txt>
     </Sheet>

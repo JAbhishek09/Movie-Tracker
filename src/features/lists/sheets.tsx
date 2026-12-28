@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ChipRow } from '@/components/chips';
 import { Field } from '@/components/field';
 import { Icon } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
 import { ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
+import type { Visibility } from '@/features/library/types';
 import type { Summary } from '@/features/titles/api';
 import { plural } from '@/features/titles/format';
 import { problemOf, problemText } from '@/lib/errors';
@@ -25,7 +27,7 @@ export function PickListsSheet({ title, onClose }: { title: Summary; onClose: ()
   const [name, setName] = useState('');
   const { busy, error, run } = useAction(messageFor);
   const create = () => void run(async () => {
-    const id = await saveList(name, '');
+    const id = await saveList(name, '', 'only_me');
     setName('');
     await add(id, title);
   });
@@ -58,6 +60,7 @@ export function EditListSheet({ list, onClose, onCreated, onDeleted }: EditProps
   const { saveList, deleteList } = useListActions();
   const [name, setName] = useState(list?.name ?? '');
   const [description, setDescription] = useState(list?.description ?? '');
+  const [visibility, setVisibility] = useState<Visibility>(list?.visibility ?? 'only_me');
   const [asking, setAsking] = useState(false);
   const { busy, error, run } = useAction(messageFor);
   if (list && asking) {
@@ -78,13 +81,16 @@ export function EditListSheet({ list, onClose, onCreated, onDeleted }: EditProps
       <>
         <Problem text={error} />
         <Button label={list ? 'Save' : 'Create list'} busy={busy} disabled={!name.trim()}
-          onPress={() => void run(async () => { const id = await saveList(name, description, list?.id); onClose(); if (!list) onCreated?.(id); })} />
+          onPress={() => void run(async () => { const id = await saveList(name, description, visibility, list?.id); onClose(); if (!list) onCreated?.(id); })} />
         {list && <Button kind="link" label="Delete this list" disabled={busy} onPress={() => setAsking(true)} />}
       </>
     }>
       <Field label="Name" placeholder="Rainy day movies" maxLength={60} value={name} onChangeText={setName} />
       <Field label="Description (optional)" multiline maxLength={300} value={description} onChangeText={setDescription} />
-      <Txt variant="small" tone="muted">Only you can see your lists.</Txt>
+      <Txt variant="label">Who can see this list?</Txt>
+      <ChipRow<Visibility> wrap label="Who can see it" value={visibility} onChange={setVisibility}
+        options={[{ value: 'only_me', label: 'Only me' }, { value: 'friends', label: 'Friends' }]} />
+      {visibility === 'friends' && <Txt variant="small" tone="muted">Friends can see the titles and your notes, but cannot change them.</Txt>}
     </Sheet>
   );
 }

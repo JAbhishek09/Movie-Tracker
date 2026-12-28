@@ -9,6 +9,7 @@ import { Button } from '@/components/button';
 import { Episodes } from '@/components/episodes';
 import { IconButton } from '@/components/icon';
 import { AppPersonRow, PeopleCard } from '@/components/person-rows';
+import { FriendReview, MyReviewActivity } from '@/components/reviews';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
@@ -16,8 +17,10 @@ import { MyRecord, TitleActions } from '@/components/title-actions';
 import { TitleShelf } from '@/components/title-grid';
 import { imageUrl, Poster, Score } from '@/components/titles';
 import { WhereToWatch } from '@/components/where-to-watch';
+import { useSession } from '@/features/auth/session';
 import { useSheet } from '@/features/library/sheets';
 import { useRecommendations } from '@/features/social/api';
+import { useOpinions } from '@/features/social/reviews';
 import { sendersOf } from '@/features/social/types';
 import { type Details, useTitle } from '@/features/titles/api';
 import { joinFacts, longDate, money, plural, runtime, years } from '@/features/titles/format';
@@ -67,6 +70,8 @@ function TitleDetails({ type, tmdbId }: { type: 'movie' | 'tv'; tmdbId: number }
 function Body({ title }: { title: Details }) {
   const { wide } = useLayout();
   const open = useSheet();
+  const opinions = useOpinions(title.id).data;
+  const { profile } = useSession();
   const senders = sendersOf(useRecommendations().data ?? [], title.id);
   const isMovie = title.type === 'movie';
   const intro = (
@@ -120,7 +125,14 @@ function Body({ title }: { title: Details }) {
           <PeopleCard>{senders.map((r) => <AppPersonRow key={r.id} person={r.sender} detail={r.note ? `“${r.note}”` : undefined} />)}</PeopleCard>
         </>
       )}
+      {opinions && opinions.friends.length > 0 && (
+        <>
+          <Txt variant="heading">Friends’ verdicts</Txt>
+          {opinions.friends.map(({ person, review }) => <FriendReview key={person.id} person={person} review={review} title={title} />)}
+        </>
+      )}
       <MyRecord title={title} />
+      {opinions?.mine && profile?.username && <MyReviewActivity review={opinions.mine} username={profile.username} titleId={title.id} />}
       <WhereToWatch title={title} />
       {facts.some(([, value]) => value) && (
         <View style={styles.facts}>
