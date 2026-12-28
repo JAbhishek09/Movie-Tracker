@@ -13,8 +13,10 @@ import { Txt } from '@/components/text';
 import { PersonRow, TitleRow } from '@/components/titles';
 import { useSession } from '@/features/auth/session';
 import { useSheet } from '@/features/library/sheets';
-import { joinPages, type SearchTab, useSearch } from '@/features/titles/api';
+import { useListActions, useLists } from '@/features/lists/api';
+import { joinPages, type SearchTab, type Summary, useSearch } from '@/features/titles/api';
 import { useRecentSearches } from '@/features/titles/recent';
+import { useToast } from '@/lib/toast';
 import { useDebounced } from '@/lib/use-debounced';
 import { PAGE } from '@/lib/use-layout';
 import { colors, space } from '@/theme';
@@ -28,7 +30,25 @@ const tabs: { value: SearchTab; label: string }[] = [
 
 export default function Search() {
   // The Add button opens this page with ?add=1. Tapping a title then offers what to do with it.
-  const adding = useLocalSearchParams<{ add?: string }>().add === '1';
+  // From a list, ?list=ID makes a tap add the title to it or take it out.
+  const params = useLocalSearchParams<{ add?: string; list?: string }>();
+  const adding = params.add === '1';
+  const list = useLists().data?.find((l) => String(l.id) === params.list);
+  const lists = useListActions();
+  const toast = useToast();
+  const toggle = async (title: Summary) => {
+    const item = list?.items.find((i) => i.title.id === title.id);
+    if (!list) return;
+    try {
+      if (item) await lists.remove(list, item);
+      else {
+        await lists.add(list.id, title);
+        toast(`Added to “${list.name}”`);
+      }
+    } catch (error) {
+      lists.report(error);
+    }
+  };
   const open = useSheet();
   const { session } = useSession();
   const [text, setText] = useState('');
@@ -50,8 +70,8 @@ export default function Search() {
       }>
       {query === '' ? (
         recent.length === 0 ? (
-          <Empty icon="movie-search-outline" title={adding ? 'Add a title' : 'Search everything'}
-            body={adding ? 'Find a movie or show, then add it to your watchlist or mark it watched.' : 'Look up a movie, a TV show, an actor or a director.'} />
+          <Empty icon="movie-search-outline" title={list ? `Add to “${list.name}”` : adding ? 'Add a title' : 'Search everything'}
+            body={list ? 'Find a movie or show, then tap it to add it. Tap again to take it out.' : adding ? 'Find a movie or show, then add it to your watchlist or mark it watched.' : 'Look up a movie, a TV show, an actor or a director.'} />
         ) : (
           <View style={styles.column}>
             <View style={styles.recentHead}>
@@ -74,7 +94,8 @@ export default function Search() {
               query={results}
               items={joinPages(results.data?.pages)}
               renderItem={(item) => ('type' in item ? (
-                <TitleRow title={item} onPress={adding ? () => open({ kind: 'actions', title: item }) : undefined} onMenu={() => open({ kind: 'actions', title: item })} />
+                <TitleRow title={item} onPress={list ? () => void toggle(item) : adding ? () => open({ kind: 'actions', title: item }) : undefined}
+                  extra={list?.items.some((i) => i.title.id === item.id) ? <Txt variant="small" tone="success">In “{list.name}”</Txt> : undefined} onMenu={() => open({ kind: 'actions', title: item })} />
               ) : <PersonRow person={item} />)}
               header={people.length > 0 ? (
                 <View style={styles.people}>{people.map((person) => <PersonRow key={person.id} person={person} />)}</View>

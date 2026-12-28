@@ -1,3 +1,4 @@
+import { type ComponentRef, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { colors, radius, space } from '@/theme';
@@ -5,13 +6,15 @@ import { colors, radius, space } from '@/theme';
 import { Txt } from './text';
 
 type Option<T> = { value: T; label: string };
-type ChipProps = { label: string; selected?: boolean; onPress: () => void; role?: 'button' | 'radio' };
+type ChipProps = { label: string; selected?: boolean; onPress: () => void; role?: 'button' | 'radio'; accessibilityLabel?: string };
 
-export function Chip({ label, selected, onPress, role = 'button' }: ChipProps) {
+export function Chip({ label, selected, onPress, role = 'button', accessibilityLabel }: ChipProps) {
   return (
     <Pressable
       accessibilityRole={role}
-      accessibilityState={role === 'radio' ? { checked: Boolean(selected) } : { selected: Boolean(selected) }}
+      accessibilityLabel={accessibilityLabel}
+      aria-checked={role === 'radio' ? Boolean(selected) : undefined}
+      aria-selected={role === 'radio' ? undefined : Boolean(selected)}
       onPress={onPress}
       hitSlop={4}
       style={[styles.chip, selected && styles.selected]}>
@@ -22,6 +25,15 @@ export function Chip({ label, selected, onPress, role = 'button' }: ChipProps) {
 
 type RowProps<T> = { options: Option<T>[]; value: T; onChange: (value: T) => void; label: string; wrap?: boolean };
 export function ChipRow<T extends string | number | undefined>({ options, value, onChange, label, wrap }: RowProps<T>) {
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const places = useRef(new Map<string, number>());
+  // Keeps the chosen chip in view, for example season 9, or a tab opened from a link.
+  const reveal = (key: string, animated: boolean) => {
+    const x = places.current.get(key);
+    if (x !== undefined) scroller.current?.scrollTo({ x: Math.max(0, x - 60), animated });
+  };
+  useEffect(() => reveal(String(value), true), [value]);
+
   const chips = options.map((option) => (
     <Chip
       key={String(option.value)}
@@ -34,6 +46,7 @@ export function ChipRow<T extends string | number | undefined>({ options, value,
   if (wrap) return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.wrap}>{chips}</View>;
   return (
     <ScrollView
+      ref={scroller}
       horizontal
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
@@ -41,7 +54,18 @@ export function ChipRow<T extends string | number | undefined>({ options, value,
       showsHorizontalScrollIndicator={false}
       style={{ flexGrow: 0, flexShrink: 0 }}
       contentContainerStyle={styles.row}>
-      {chips}
+      {chips.map((chip, i) => {
+        const key = String(options[i]?.value);
+        return (
+          <View key={key} onLayout={(event) => {
+            const first = !places.current.has(key);
+            places.current.set(key, event.nativeEvent.layout.x);
+            if (first && key === String(value)) reveal(key, false);
+          }}>
+            {chip}
+          </View>
+        );
+      })}
     </ScrollView>
   );
 }

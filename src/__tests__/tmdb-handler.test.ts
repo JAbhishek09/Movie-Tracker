@@ -27,6 +27,8 @@ function setup(responses: Record<string, unknown>, over: Partial<Deps> = {}) {
     saveTitles: async (titles) => new Map(titles.map((t) => [`${t.type}:${t.tmdbId}`, t.tmdbId + 1000])),
     readDetails: async () => null,
     saveDetails: async (details) => void saved.push(details),
+    readOffers: async () => [],
+    saveOffers: async () => undefined,
     now: () => NOW,
     ...over,
   };
@@ -137,5 +139,43 @@ describe('movie data function', () => {
     const person = (await handle({ action: 'person', personId: 525 }, deps)) as { knownFor: string; titles: { tmdbId: number }[] };
     expect(person.knownFor).toBe('Director');
     expect(person.titles.map((t) => t.tmdbId)).toEqual([3, 2]);
+  });
+
+  it('finds where to watch, merges free options and keeps the answer', async () => {
+    const service = (provider_id: number, provider_name: string) => ({ provider_id, provider_name, logo_path: '/l.jpg' });
+    const kept: unknown[] = [];
+    const known = { type: 'movie' as const, tmdbId: 27205, offers: null, link: null, at: null };
+    const { deps, urls } = setup({
+      '/movie/27205/watch/providers': { results: {
+        IN: { link: 'https://www.themoviedb.org/movie/27205/watch?locale=IN', flatrate: [service(8, 'Netflix')], ads: [service(9, 'Free TV')], free: [service(9, 'Free TV')], buy: [service(8, 'Netflix')] },
+        US: { link: 'https://evil.example', rent: [service(2, 'Shop')] },
+      } },
+    }, {
+      readOffers: async () => [
+        { ...known, titleId: 1 },
+        { ...known, titleId: 2, tmdbId: 5, offers: [], at: new Date(NOW - 1000).toISOString() },
+        { ...known, titleId: 3, tmdbId: 404 },
+      ],
+      saveOffers: async (_country, rows) => void kept.push(...rows),
+    });
+    const result = (await handle({ action: 'offers', country: 'IN', titleIds: [1, 2, 3] }, deps)) as { offers: { kind: string; name: string }[] | null; link: string | null }[];
+    expect(result[0]?.offers?.map((o) => `${o.kind} ${o.name}`)).toEqual(['stream Netflix', 'free Free TV', 'buy Netflix']);
+    expect(result[1]?.offers).toEqual([]);
+    expect(result[2]?.offers).toBeNull();
+    expect(urls.map((u) => u.pathname)).not.toContain('/3/movie/5/watch/providers');
+    expect(kept).toHaveLength(1);
+    const us = (await handle({ action: 'offers', country: 'US', titleIds: [1] }, deps)) as { link: string | null }[];
+    expect(us[0]?.link).toBeNull();
+    for (const bad of [{ country: 'India', titleIds: [1] }, { country: 'IN', titleIds: [] }, { country: 'IN', titleIds: ['1'] }, { country: 'IN', titleIds: Array.from({ length: 21 }, (_, n) => n + 1) }]) {
+      expect(await code(handle({ action: 'offers', ...bad }, deps))).toBe('bad_request');
+    }
+  });
+
+  it('lists the services of a country, most used first and without repeats', async () => {
+    const one = { provider_id: 1, provider_name: 'One', display_priorities: { IN: 5 } };
+    const two = { provider_id: 2, provider_name: 'Two', logo_path: '/2.jpg', display_priorities: { IN: 1 } };
+    const { deps, urls } = setup({ '/watch/providers/movie': { results: [one, two] }, '/watch/providers/tv': { results: [one] } });
+    expect(await handle({ action: 'services', country: 'IN' }, deps)).toEqual([{ id: 2, name: 'Two', logoPath: '/2.jpg' }, { id: 1, name: 'One', logoPath: null }]);
+    expect(urls[0]?.searchParams.get('watch_region')).toBe('IN');
   });
 });

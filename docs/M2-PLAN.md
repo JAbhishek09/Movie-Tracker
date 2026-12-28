@@ -1,6 +1,6 @@
 # M2 plan: My Movies
 
-**Status: approved. M2A is built. M2B is next.**
+**Status: M2A is live. M2B is built.**
 
 **Done when:** a user can save a movie, mark it watched with a verdict, find it in their diary, follow a TV show episode by episode, and see where to watch it in India.
 
@@ -52,8 +52,8 @@ Sharing lists with friends arrives in M3, and with groups in M4.
 | `notes` | title, text. Never shared with anyone | M2A |
 | `lists`, `list_items` | name, description; title, position, note | M2B |
 | `tags`, `viewing_tags` | name; viewing | M2B |
-| `user_services` | country, service | M2B |
-| `title_providers` | title, country, service, type. Written only by the server | M2B |
+| `user_services` | country, service. `profiles.country` holds the chosen country, India by default | M2B |
+| `title_providers` | title, country, offers. Read and written only by the server, and checked again after a day | M2B |
 
 - `viewings` also covers TV progress, so the separate `episode_progress` table from the M1 plan is not needed.
 - `titles` gains running time and episode count, needed for watch time.
@@ -92,7 +92,18 @@ The database changes only add to what exists. Current accounts and favorites are
 - **"Everyone's verdict"** leaves out ratings set to "Only me", even though it shows no names.
 - **Offline:** the app opens from a saved copy and My Movies can be read. The diary, search and saving need a connection. Logging out deletes the saved copy.
 
-## 8. Confirmed by the owner
+## 8. Changes made while building M2B
+
+- **Ticking one episode** puts it in today's diary. Marking earlier episodes or a whole season has no date, so it counts as progress only.
+- **Unaired episodes** cannot be ticked. Every other episode can, in any order.
+- **The diary** joins a day's episodes of one show into one entry.
+- **Finishing a show** asks for a verdict, and that moves it to Watched. Until then it is under "Continue watching".
+- **Watch time** counts a show once: by its episodes, or as a whole.
+- **"On my services"** covers titles included with a service or free with ads. Rent and buy do not count.
+- **Tags** can be added to any diary entry, up to 10. A tag nobody uses disappears.
+- **Limits:** 100 lists for each person and 500 titles in each list.
+
+## 9. Confirmed by the owner
 
 1. **Two parts:** build M2A first, then M2B.
 2. **Verdict names:** Must Watch, Worth It, One Time, Skip.

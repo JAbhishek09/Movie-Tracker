@@ -20,6 +20,8 @@ export default function About() {
         <Txt variant="heading">Movie and TV data</Txt>
         <Txt>This product uses the TMDB API but is not endorsed or certified by TMDB.</Txt>
         <Button kind="outline" icon="open-in-new" label="Visit TMDB" onPress={() => void WebBrowser.openBrowserAsync('https://www.themoviedb.org')} />
+        <Txt>Where-to-watch information is provided by JustWatch.</Txt>
+        <Button kind="outline" icon="open-in-new" label="Visit JustWatch" onPress={() => void WebBrowser.openBrowserAsync('https://www.justwatch.com')} />
       </View>
     </Screen>
   );

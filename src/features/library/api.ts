@@ -6,32 +6,19 @@ import { cache } from '@/lib/cache';
 import { problemOf, problemText } from '@/lib/errors';
 import { libraryKey } from '@/lib/keys';
 import { queryClient } from '@/lib/query';
-import { supabase } from '@/lib/supabase';
+import { call, supabase } from '@/lib/supabase';
 import { useToast } from '@/lib/toast';
 
+import { withEpisodes } from './episodes';
 import { isoDay } from './lists';
-import type { DiaryEntry, LibraryItem, Place, RatingInput, Verdict, ViewingInput } from './types';
+import type { DiaryEntry, DiaryRow, EpisodeRef, LibraryItem, RatingInput, Verdict, ViewingInput } from './types';
 
 const diaryKey = (userId: string) => ['diary', userId] as const;
 const DIARY_PAGE = 50;
 
-async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.rpc(name, args);
-  if (error) throw error;
-  return data as T;
-}
-
-async function loadLibrary(userId: string): Promise<LibraryItem[]> {
-  try {
-    const items = await call<LibraryItem[]>('my_library');
-    cache.write(`library.${userId}`, items);
-    return items;
-  } catch (error) {
-    const saved = problemOf(error) === 'offline' ? await cache.read<LibraryItem[]>(`library.${userId}`) : null;
-    if (saved) return saved;
-    throw error;
-  }
-}
+// Filling the gaps keeps copies saved by an older version readable.
+const loadLibrary = async (userId: string): Promise<LibraryItem[]> =>
+  (await cache.orSaved(`library.${userId}`, () => call<LibraryItem[]>('my_library'))).map((item) => ({ ...blank, ...item }));
 
 export function useLibrary() {
   const userId = useSession().session?.user.id ?? '';
@@ -46,47 +33,24 @@ export function useLibrary() {
 /** This person's own record of one title. Undefined while loading or when there is none. */
 export function useLibraryItem(titleId: number) {
   const library = useLibrary();
-  return { item: library.data?.find((item) => item.id === titleId), ready: library.isSuccess };
+  return { item: library.data?.find((item) => item.id === titleId), ready: library.isSuccess, loading: library.isPending };
 }
 
-type ViewingRow = {
-  id: number;
-  watched_on: string;
-  place: Place | null;
-  titles: {
-    id: number; tmdb_id: number; type: Summary['type']; name: string; year: number | null;
-    poster_path: string | null; genres: string[]; score: number | null;
-  };
-};
-
-export function useDiary() {
+/** Pages hold single viewings. `groupDiary` turns them into entries. */
+export function useDiary(tag?: string) {
   const userId = useSession().session?.user.id ?? '';
   return useInfiniteQuery({
-    queryKey: diaryKey(userId),
+    queryKey: [...diaryKey(userId), tag ?? null],
     enabled: userId !== '',
     initialPageParam: 0,
-    queryFn: async ({ pageParam }): Promise<DiaryEntry[]> => {
-      const { data, error } = await supabase
-        .from('viewings')
-        .select('id, watched_on, place, titles(id, tmdb_id, type, name, year, poster_path, genres, score)')
-        .not('watched_on', 'is', null)
-        .is('season', null)
-        .order('watched_on', { ascending: false })
-        .order('id', { ascending: false })
-        .range(pageParam, pageParam + DIARY_PAGE - 1);
-      if (error) throw error;
-      return (data as unknown as ViewingRow[]).map((row) => ({
-        id: row.id,
-        watchedOn: row.watched_on,
-        place: row.place,
-        title: {
-          id: row.titles.id, tmdbId: row.titles.tmdb_id, type: row.titles.type, name: row.titles.name, year: row.titles.year,
-          posterPath: row.titles.poster_path, genres: row.titles.genres, score: row.titles.score, overview: '', releaseDate: null,
-        },
-      }));
-    },
+    queryFn: ({ pageParam }) => call<DiaryRow[]>('my_diary', { p_offset: pageParam, p_tag: tag ?? null }),
     getNextPageParam: (last, pages) => (last.length === DIARY_PAGE ? pages.length * DIARY_PAGE : undefined),
   });
+}
+
+export function useTags() {
+  const userId = useSession().session?.user.id ?? '';
+  return useQuery({ queryKey: [...diaryKey(userId), 'tags'], enabled: userId !== '', queryFn: () => call<string[]>('my_tags') });
 }
 
 export type VerdictTotals = Record<Verdict, number> & { total: number };
@@ -98,7 +62,7 @@ export const useVerdictTotals = (titleId: number) =>
 
 const blank: Omit<LibraryItem, keyof Summary> = {
   minutes: null, inWatchlist: false, watchlistedAt: null, favorite: false, favoritedAt: null, timesWatched: 0,
-  lastWatchedOn: null, watchedThisYear: 0, verdict: null, stars: null, review: '', hasSpoiler: false,
+  lastWatchedOn: null, watchedThisYear: 0, episodesSeen: {}, episodeMinutes: 0, lastEpisodeAt: null, seasons: [], verdict: null, stars: null, review: '', hasSpoiler: false,
   visibility: 'friends', note: null, noteAt: null,
 };
 
@@ -106,6 +70,11 @@ const ratingArgs = (rating: RatingInput) => ({
   p_verdict: rating.verdict, p_stars: rating.stars, p_review: rating.review,
   p_spoiler: rating.hasSpoiler, p_visibility: rating.visibility,
 });
+
+// Quick actions still being saved. Reloading in the middle would undo the newer ones on screen.
+let saving = 0;
+
+export type EpisodeInput = EpisodeRef & { minutes: number | null };
 
 /**
  * Everything a person can do with a title. Quick actions change the screen at once and
@@ -131,6 +100,7 @@ export function useLibraryActions() {
     ]);
 
   const quick = async (title: Summary, changes: Partial<LibraryItem>, save: () => Promise<unknown>) => {
+    saving += 1;
     await queryClient.cancelQueries({ queryKey: libraryKey(userId) });
     const before = queryClient.getQueryData<LibraryItem[]>(libraryKey(userId));
     patch(title, changes);
@@ -142,7 +112,8 @@ export function useLibraryActions() {
       toast(problemText[problemOf(error)].body);
       return false;
     } finally {
-      void refresh();
+      saving -= 1;
+      if (saving === 0) void refresh();
     }
   };
 
@@ -191,26 +162,42 @@ export function useLibraryActions() {
     if (body.trim()) toast('Note saved');
     else toast('Note deleted', later(() => call('save_note', { p_title: title.id, p_body: before ?? '' })));
   };
-  const editViewing = async (entry: DiaryEntry, viewing: ViewingInput) => {
+  const editViewing = async (entry: DiaryEntry, viewing: ViewingInput, tags: string[]) => {
     const { error } = await supabase
-      .from('viewings').update({ watched_on: viewing.watchedOn, place: viewing.place }).eq('id', entry.id);
+      .from('viewings').update({ watched_on: viewing.watchedOn, place: viewing.place }).in('id', entry.ids);
     if (error) throw error;
+    await call('set_viewing_tags', { p_viewings: entry.ids, p_names: tags });
     await refresh();
     toast('Diary updated');
   };
   const deleteViewing = async (entry: DiaryEntry) => {
-    const { error } = await supabase.from('viewings').delete().eq('id', entry.id);
-    if (error) throw error;
-    const listed = queryClient.getQueryData<LibraryItem[]>(libraryKey(userId))?.find((i) => i.id === entry.title.id)?.inWatchlist;
+    const removed = await call<unknown[]>('delete_viewings', { p_ids: entry.ids });
     await refresh();
-    toast('Removed from your diary', later(async () => {
-      await call('log_viewing', { p_title: entry.title.id, p_watched_on: entry.watchedOn, p_place: entry.place });
-      // Logging a viewing takes the title off the watchlist, so put it back if it was there.
-      if (listed) await call('set_library', { p_title: entry.title.id, p_watchlist: true });
-    }));
+    toast('Removed from your diary', later(() => call('restore_viewings', { p_rows: removed })));
   };
 
-  return { setWatchlist, setFavorite, logViewing, saveRating, removeRating, saveNote, editViewing, deleteViewing };
+  /** Ticks or unticks episodes. `watchedOn` puts them in the diary. */
+  const setEpisodes = async (title: Summary, episodes: EpisodeInput[], on: boolean, watchedOn: string | null, message?: string) => {
+    const seen = queryClient.getQueryData<LibraryItem[]>(libraryKey(userId))?.find((i) => i.id === title.id)?.episodesSeen ?? {};
+    let undo: (() => Promise<unknown>) | undefined;
+    const saved = await quick(title, { episodesSeen: withEpisodes(seen, episodes, on), ...(on && { lastEpisodeAt: new Date().toISOString() }) }, async () => {
+      if (on) {
+        const ids = await call<number[]>('log_episodes', { p_title: title.id, p_episodes: episodes, p_watched_on: watchedOn });
+        if (ids.length > 0) undo = () => call('delete_viewings', { p_ids: ids });
+        return;
+      }
+      const { data, error } = await supabase
+        .from('viewings').select('id, season, episode').eq('title_id', title.id).in('season', [...new Set(episodes.map((e) => e.season))]);
+      if (error) throw error;
+      const ids = data.filter((row) => episodes.some((e) => e.season === row.season && e.episode === row.episode)).map((row) => row.id as number);
+      if (ids.length === 0) return;
+      const removed = await call<unknown[]>('delete_viewings', { p_ids: ids });
+      undo = () => call('restore_viewings', { p_rows: removed });
+    });
+    if (saved && message) toast(message, undo && later(undo));
+  };
+
+  return { setWatchlist, setFavorite, logViewing, saveRating, removeRating, saveNote, editViewing, deleteViewing, setEpisodes };
 }
 
 export const today = () => isoDay(new Date());

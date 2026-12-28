@@ -3,25 +3,27 @@ import { createContext, type ReactNode, use, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { ChipRow } from '@/components/chips';
+import { Chip, ChipRow } from '@/components/chips';
 import { Field } from '@/components/field';
 import { Icon, type IconName } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
 import { Txt } from '@/components/text';
 import { StarPicker, VerdictPicker } from '@/components/verdict';
 import { toPastDate } from '@/features/auth/validation';
+import { PickListsSheet } from '@/features/lists/sheets';
 import { type Summary, useTitle } from '@/features/titles/api';
 import { joinFacts } from '@/features/titles/format';
 import { problemOf, problemText } from '@/lib/errors';
 import { useAction } from '@/lib/use-action';
 import { colors, space } from '@/theme';
 
-import { useLibraryActions, useLibraryItem } from './api';
+import { useLibraryActions, useLibraryItem, useTags } from './api';
+import { addTags, episodesLabel } from './episodes';
 import { daysAgo } from './lists';
 import type { DiaryEntry, Place, RatingInput, ViewingInput, Visibility } from './types';
 
 type Open =
-  | { kind: 'actions' | 'watch' | 'rate' | 'note'; title: Summary }
+  | { kind: 'actions' | 'watch' | 'rate' | 'note' | 'lists'; title: Summary }
   | { kind: 'entry'; entry: DiaryEntry };
 
 const SheetContext = createContext<(sheet: Open) => void>(() => undefined);
@@ -38,6 +40,7 @@ export function SheetProvider({ children }: { children: ReactNode }) {
       {open?.kind === 'watch' && <RateSheet title={open.title} withViewing onClose={close} />}
       {open?.kind === 'rate' && <RateSheet title={open.title} onClose={close} />}
       {open?.kind === 'note' && <NoteSheet title={open.title} onClose={close} />}
+      {open?.kind === 'lists' && <PickListsSheet title={open.title} onClose={close} />}
       {open?.kind === 'entry' && <EntrySheet entry={open.entry} onClose={close} />}
     </SheetContext>
   );
@@ -70,6 +73,7 @@ function ActionsSheet({ title, onClose }: { title: Summary; onClose: () => void 
         {item?.favorite
           ? row('heart', 'Remove from Favorites', then(() => void setFavorite(title, false)), true)
           : row('heart-outline', 'Add to Favorites', then(() => void setFavorite(title, true)))}
+        {row('playlist-plus', 'Add to a list', () => open({ kind: 'lists', title }))}
         {item?.verdict && row('pencil-outline', 'Edit verdict', () => open({ kind: 'rate', title }))}
         {row('information-outline', 'See details', then(() =>
           router.push({ pathname: '/title/[type]/[id]', params: { type: title.type, id: String(title.tmdbId) } })))}
@@ -172,7 +176,7 @@ function RateSheet({ title, withViewing, onClose }: { title: Summary; withViewin
       <Field label="Review (optional)" placeholder="What did you think?" multiline maxLength={500} value={review} onChangeText={setReview}
         hint={<Txt variant="small" tone="muted">{review.length} of 500</Txt>} />
       {review.trim() !== '' && (
-        <Pressable accessibilityRole="switch" accessibilityState={{ checked: hasSpoiler }} accessibilityLabel="Contains spoilers"
+        <Pressable accessibilityRole="switch" aria-checked={hasSpoiler} accessibilityLabel="Contains spoilers"
           onPress={() => setHasSpoiler(!hasSpoiler)} style={styles.toggle}>
           <Icon name={hasSpoiler ? 'checkbox-marked' : 'checkbox-blank-outline'} color={hasSpoiler ? colors.accentText : colors.muted} />
           <Txt>Contains spoilers</Txt>
@@ -210,19 +214,37 @@ function NoteSheet({ title, onClose }: { title: Summary; onClose: () => void }) 
 function EntrySheet({ entry, onClose }: { entry: DiaryEntry; onClose: () => void }) {
   const { editViewing, deleteViewing } = useLibraryActions();
   const viewing = useViewing(entry);
+  const used = useTags().data ?? [];
+  const [tags, setTags] = useState(entry.tags);
+  const [text, setText] = useState('');
+  const add = (tag: string) => { setTags(addTags(tags, tag)); setText(''); };
+  const ideas = used.filter((tag) => !tags.some((t) => t.toLowerCase() === tag.toLowerCase())).slice(0, 8);
   const { busy, error, run } = useAction(messageFor);
   return (
-    <Sheet title="Edit diary entry" subtitle={entry.title.name} onClose={onClose}
+    <Sheet title="Edit diary entry" subtitle={joinFacts([entry.title.name, episodesLabel(entry.episodes)])} onClose={onClose}
       footer={
         <>
           {error && <Txt variant="small" tone="accentText" center>{error}</Txt>}
           <Button label="Save" busy={busy} disabled={!viewing.value}
-            onPress={() => void run(async () => { if (viewing.value) await editViewing(entry, viewing.value); onClose(); })} />
+            onPress={() => void run(async () => { if (viewing.value) await editViewing(entry, viewing.value, addTags(tags, text)); onClose(); })} />
           <Button kind="link" label="Delete this entry" disabled={busy} onPress={() => void run(async () => { await deleteViewing(entry); onClose(); })} />
-          <Txt variant="small" tone="muted" center>Deleting an entry keeps your verdict.</Txt>
+          <Txt variant="small" tone="muted" center>{entry.episodes.length > 0 ? 'Deleting it also unticks the episodes.' : 'Deleting an entry keeps your verdict.'}</Txt>
         </>
       }>
       {viewing.fields}
+      <Field label="Tags (optional)" placeholder="with family, festival" autoCapitalize="none" maxLength={100} value={text} submitBehavior="submit"
+        onChangeText={(next) => (next.includes(',') ? add(next) : setText(next))} onSubmitEditing={() => add(text)}
+        hint={<Txt variant="small" tone="muted">{tags.length >= 10 ? 'That is the most one entry can have.' : 'Only you see tags. Use them to filter your diary.'}</Txt>} />
+      {tags.length > 0 && (
+        <View style={styles.tags}>
+          {tags.map((tag) => <Chip key={tag} selected label={`${tag}  ✕`} accessibilityLabel={`Remove tag ${tag}`} onPress={() => setTags(tags.filter((t) => t !== tag))} />)}
+        </View>
+      )}
+      {ideas.length > 0 && tags.length < 10 && (
+        <View style={styles.tags}>
+          {ideas.map((tag) => <Chip key={tag} label={`+ ${tag}`} accessibilityLabel={`Add tag ${tag}`} onPress={() => add(tag)} />)}
+        </View>
+      )}
     </Sheet>
   );
 }
@@ -230,5 +252,6 @@ function EntrySheet({ entry, onClose }: { entry: DiaryEntry; onClose: () => void
 const styles = StyleSheet.create({
   action: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.lg },
   date: { flexDirection: 'row', gap: space.md },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   toggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space.md },
 });

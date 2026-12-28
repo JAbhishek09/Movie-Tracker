@@ -45,8 +45,8 @@ export function statsOf(items: LibraryItem[]) {
     watchlist: items.filter(isIn.watchlist).length,
     watched: watched.length,
     favorites: items.filter(isIn.favorites).length,
-    /** Rewatches count. Titles with no known length are left out. */
-    minutes: watched.reduce((sum, item) => sum + (item.minutes ?? 0) * item.timesWatched, 0),
+    /** Rewatches count. Titles with no known length are left out. A show counts once, as a whole or by its episodes. */
+    minutes: items.reduce((sum, item) => sum + Math.max((item.minutes ?? 0) * item.timesWatched, item.episodeMinutes), 0),
     thisYear: watched.reduce((sum, item) => sum + item.watchedThisYear, 0),
     averageStars: starred.length ? starred.reduce((sum, item) => sum + (item.stars ?? 0), 0) / starred.length : null,
     verdicts: Object.fromEntries((['must_watch', 'worth_it', 'one_time', 'skip'] as const).map(

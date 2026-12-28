@@ -21,7 +21,8 @@ export function Button({ label, onPress, kind = 'primary', icon, disabled, busy 
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: Boolean(off), busy: Boolean(busy) }}
+      aria-disabled={Boolean(off)}
+      aria-busy={Boolean(busy)}
       disabled={off}
       onPress={onPress}
       style={({ pressed }) => [styles.base, styles[kind], off && styles.off, pressed && styles.pressed]}>
