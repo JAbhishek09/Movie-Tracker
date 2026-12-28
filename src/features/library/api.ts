@@ -97,6 +97,8 @@ export function useLibraryActions() {
       queryClient.invalidateQueries({ queryKey: libraryKey(userId) }),
       queryClient.invalidateQueries({ queryKey: diaryKey(userId) }),
       queryClient.invalidateQueries({ queryKey: ['verdicts'] }),
+      // Adding or watching a title also answers its recommendations.
+      queryClient.invalidateQueries({ queryKey: ['social'] }),
     ]);
 
   const quick = async (title: Summary, changes: Partial<LibraryItem>, save: () => Promise<unknown>) => {

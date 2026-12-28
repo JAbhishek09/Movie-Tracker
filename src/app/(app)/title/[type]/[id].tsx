@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Episodes } from '@/components/episodes';
 import { IconButton } from '@/components/icon';
+import { AppPersonRow, PeopleCard } from '@/components/person-rows';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
@@ -15,6 +16,9 @@ import { MyRecord, TitleActions } from '@/components/title-actions';
 import { TitleShelf } from '@/components/title-grid';
 import { imageUrl, Poster, Score } from '@/components/titles';
 import { WhereToWatch } from '@/components/where-to-watch';
+import { useSheet } from '@/features/library/sheets';
+import { useRecommendations } from '@/features/social/api';
+import { sendersOf } from '@/features/social/types';
 import { type Details, useTitle } from '@/features/titles/api';
 import { joinFacts, longDate, money, plural, runtime, years } from '@/features/titles/format';
 import { shareText } from '@/lib/share';
@@ -62,13 +66,18 @@ function TitleDetails({ type, tmdbId }: { type: 'movie' | 'tv'; tmdbId: number }
 
 function Body({ title }: { title: Details }) {
   const { wide } = useLayout();
+  const open = useSheet();
+  const senders = sendersOf(useRecommendations().data ?? [], title.id);
   const isMovie = title.type === 'movie';
   const intro = (
     <>
       <TitleActions title={title} />
-      {title.trailerKey && (
-        <Button kind="outline" icon="play" label="Watch Trailer" onPress={() => void WebBrowser.openBrowserAsync(`https://www.youtube.com/watch?v=${title.trailerKey}`)} />
-      )}
+      <View style={styles.pair}>
+        {title.trailerKey && (
+          <View style={{ flex: 1 }}><Button kind="outline" icon="play" label="Watch Trailer" onPress={() => void WebBrowser.openBrowserAsync(`https://www.youtube.com/watch?v=${title.trailerKey}`)} /></View>
+        )}
+        <View style={{ flex: 1 }}><Button kind="outline" icon="send-outline" label="Recommend" onPress={() => open({ kind: 'recommend', title })} /></View>
+      </View>
       {title.overview !== '' && <Txt>{title.overview}</Txt>}
     </>
   );
@@ -105,6 +114,12 @@ function Body({ title }: { title: Details }) {
         </View>
       </View>
       {!wide && intro}
+      {senders.length > 0 && (
+        <>
+          <Txt variant="heading">Recommended to you by</Txt>
+          <PeopleCard>{senders.map((r) => <AppPersonRow key={r.id} person={r.sender} detail={r.note ? `“${r.note}”` : undefined} />)}</PeopleCard>
+        </>
+      )}
       <MyRecord title={title} />
       <WhereToWatch title={title} />
       {facts.some(([, value]) => value) && (
@@ -129,6 +144,7 @@ function Body({ title }: { title: Details }) {
 }
 
 const styles = StyleSheet.create({
+  pair: { flexDirection: 'row', gap: space.sm, alignSelf: 'stretch' },
   introWide: { maxWidth: 640, gap: space.lg, alignItems: 'flex-start', paddingTop: space.sm },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, height: 230 },
   top: { flexDirection: 'row', gap: space.lg, alignItems: 'flex-end' },

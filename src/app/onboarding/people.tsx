@@ -13,6 +13,7 @@ import { cleanUsername } from '@/features/auth/validation';
 import { useSession } from '@/features/auth/session';
 import { useStep } from '@/features/onboarding/use-step';
 import { type AppPerson, myPeople, requestConnection, searchPeople } from '@/features/people/api';
+import { inviteText } from '@/features/social/invite-link';
 import { plural } from '@/features/titles/format';
 import { problemOf, problemText } from '@/lib/errors';
 import { queryClient } from '@/lib/query';
@@ -43,7 +44,7 @@ export default function PeopleStep() {
 
   const invite = async () => {
     try {
-      const done = await shareText(`I’m on Movie Tracker as @${profile?.username}. Add me and let’s swap recommendations.`);
+      const done = await shareText(inviteText(profile?.username ?? ''));
       setCopied(done === 'copied');
     } catch {
       setError('Could not open sharing on this device.');

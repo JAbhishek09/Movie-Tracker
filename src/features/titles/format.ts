@@ -26,6 +26,16 @@ export function years(title: Pick<Details, 'type' | 'year' | 'endYear'>) {
   return `${title.year}–${title.endYear ?? ''}`;
 }
 
+/** "Just now", "5m ago", "3h ago", "2d ago", then the date. */
+export function timeAgo(iso: string, now = Date.now()) {
+  const minutes = Math.floor((now - Date.parse(iso)) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`;
+  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / 60 / 24)}d ago`;
+  return `on ${longDate(iso)}`;
+}
+
 export const joinFacts = (facts: (string | number | null | undefined)[]) => facts.filter(Boolean).join(' • ');
 export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
