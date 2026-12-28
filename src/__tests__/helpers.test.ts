@@ -3,6 +3,7 @@ import { genres } from '@/features/onboarding/genres';
 import { greeting, longDate, money, plural, runtime, years } from '@/features/titles/format';
 import { addRecent } from '@/features/titles/recent';
 import { authMessage, problemOf } from '@/lib/errors';
+import { layoutFor } from '@/lib/use-layout';
 
 import { GENRE_RULES } from '../../supabase/functions/tmdb/handler';
 
@@ -60,4 +61,11 @@ test('login errors do not reveal whether an account exists', () => {
 
 test('every genre in the app works for both movies and TV', () => {
   expect(Object.keys(GENRE_RULES).sort()).toEqual(genres.map((g) => g.slug).sort());
+});
+
+test('wide layout starts at 900px and never drops below two columns', () => {
+  expect(layoutFor(360)).toEqual({ wide: false, page: 360, columns: 2 });
+  expect(layoutFor(899).wide).toBe(false);
+  expect(layoutFor(900)).toEqual({ wide: true, page: 660, columns: 3 });
+  expect(layoutFor(1920)).toEqual({ wide: true, page: 1160, columns: 6 });
 });

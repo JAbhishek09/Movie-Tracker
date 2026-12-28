@@ -4,6 +4,7 @@ import { StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 import { colors, fonts, radius, space } from '@/theme';
 
 import { Icon, IconButton, type IconName } from './icon';
+import { noOutline } from './no-outline';
 import { Txt } from './text';
 
 type Props = TextInputProps & {
@@ -70,5 +71,5 @@ const styles = StyleSheet.create({
   },
   focused: { borderColor: colors.accent },
   bad: { borderColor: colors.accentText },
-  input: { flex: 1, minWidth: 0, color: colors.text, fontFamily: fonts.regular, fontSize: 16, paddingVertical: 12, outlineColor: 'transparent' },
+  input: { flex: 1, minWidth: 0, color: colors.text, fontFamily: fonts.regular, fontSize: 16, paddingVertical: 12, ...noOutline },
 });

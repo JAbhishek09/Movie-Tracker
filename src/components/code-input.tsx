@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { colors, radius, space } from '@/theme';
 
+import { noOutline } from './no-outline';
 import { Txt } from './text';
 
 const LENGTH = 6;
@@ -43,5 +44,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center',
   },
   active: { borderColor: colors.accent },
-  input: { ...StyleSheet.absoluteFill, opacity: 0.01, color: 'transparent', outlineColor: 'transparent' },
+  input: { ...StyleSheet.absoluteFill, opacity: 0.01, color: 'transparent', ...noOutline },
 });

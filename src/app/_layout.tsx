@@ -56,10 +56,10 @@ export default function RootLayout() {
 
 function Routes() {
   const { status, error, retry } = useSession();
-  if (status === 'loading') return <Screen><Loading label="Opening Movie Tracker" /></Screen>;
+  if (status === 'loading') return <Screen layout="page"><Loading label="Opening Movie Tracker" /></Screen>;
   if (status === 'error') {
     return (
-      <Screen footer={<Button kind="link" label="Log out" onPress={() => void logOut()} />}>
+      <Screen layout="text" footer={<Button kind="link" label="Log out" onPress={() => void logOut()} />}>
         <ErrorState error={error} onRetry={retry} />
       </Screen>
     );

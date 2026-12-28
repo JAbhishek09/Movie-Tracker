@@ -13,6 +13,7 @@ import { Txt } from '@/components/text';
 import { TitleCard } from '@/components/titles';
 import { genres } from '@/features/onboarding/genres';
 import { type Filters, joinPages, type Sort, type TitleType, useBrowse } from '@/features/titles/api';
+import { PAGE, useLayout } from '@/lib/use-layout';
 import { colors, radius, space } from '@/theme';
 
 const types: { value: TitleType; label: string }[] = [{ value: 'movie', label: 'Movies' }, { value: 'tv', label: 'TV Shows' }];
@@ -27,14 +28,16 @@ export default function GenreBrowse() {
   const [sort, setSort] = useState<Sort>('popular');
   const [filters, setFilters] = useState<Filters>({});
   const [open, setOpen] = useState(false);
+  const { wide } = useLayout();
   const results = useBrowse(slug, type, sort, filters);
   const active = Object.values(filters).filter((v) => v !== undefined).length;
 
   if (!genre) {
-    return <Screen header={<Header onBack={goBack} />}><Empty icon="movie-off-outline" title="Not found" body="There is no such genre." /></Screen>;
+    return <Screen layout="page" header={<Header onBack={goBack} />}><Empty icon="movie-off-outline" title="Not found" body="There is no such genre." /></Screen>;
   }
   return (
     <Screen
+      layout="page"
       scroll={false}
       header={
         <Header onBack={goBack} title={genre.label} right={
@@ -42,10 +45,12 @@ export default function GenreBrowse() {
             color={active ? colors.accentText : colors.text} onPress={() => setOpen(true)} />
         } />
       }>
-      <ChipRow label="Type" options={types} value={type} onChange={setType} />
-      <ChipRow label="Sort by" options={sorts} value={sort} onChange={setSort} />
+      <View style={[styles.chips, wide && { flexDirection: 'row' }]}>
+        <ChipRow label="Type" options={types} value={type} onChange={setType} />
+        <ChipRow label="Sort by" options={sorts} value={sort} onChange={setSort} />
+      </View>
       <InfiniteList
-        columns={2}
+        grid
         query={results}
         items={joinPages(results.data?.pages)}
         renderItem={(title) => <TitleCard title={title} width="100%" />}
@@ -73,10 +78,11 @@ const languageOptions = [
 function FilterSheet({ value, onApply, onClose }: { value: Filters; onApply: (next: Filters) => void; onClose: () => void }) {
   const [draft, setDraft] = useState(value);
   const insets = useSafeAreaInsets();
+  const { wide } = useLayout();
   return (
-    <Modal transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close filters" style={styles.scrim} onPress={onClose} />
-      <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
+    <Modal transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={onClose}>
+      <Pressable accessibilityLabel="Close filters" style={[styles.scrim, wide && StyleSheet.absoluteFill]} onPress={onClose} />
+      <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }, wide && styles.dialog]}>
         <ScrollView contentContainerStyle={{ gap: space.md }}>
           <Txt variant="title">Filters</Txt>
           <Txt variant="label">Minimum TMDB score</Txt>
@@ -94,6 +100,8 @@ function FilterSheet({ value, onApply, onClose }: { value: Filters; onApply: (ne
 }
 
 const styles = StyleSheet.create({
+  chips: { width: '100%', maxWidth: PAGE, alignSelf: 'center' },
+  dialog: { marginVertical: 'auto', padding: space.xl, borderRadius: 22, borderWidth: 1, borderColor: colors.border },
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: { maxHeight: '80%', width: '100%', maxWidth: 560, alignSelf: 'center', gap: space.sm, padding: space.lg, backgroundColor: colors.raised, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderRadius: radius.sm },
 });

@@ -9,7 +9,7 @@ import { colors, radius, space } from '@/theme';
 import { Icon } from './icon';
 import { Txt } from './text';
 
-export const imageUrl = (path: string, size: 'w185' | 'w342' | 'w780' | 'w300') =>
+export const imageUrl = (path: string, size: 'w185' | 'w342' | 'w780' | 'w1280') =>
   `https://image.tmdb.org/t/p/${size}${path}`;
 
 export function Poster({ path, name, width }: { path: string | null; name: string; width: number | '100%' }) {

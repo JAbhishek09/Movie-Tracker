@@ -7,24 +7,27 @@ import { Header, Screen } from '@/components/screen';
 import { Empty } from '@/components/state-view';
 import { useSession } from '@/features/auth/session';
 import { greeting } from '@/features/titles/format';
+import { useLayout } from '@/lib/use-layout';
 
 export default function Home() {
   const { profile } = useSession();
+  const { wide } = useLayout();
   return (
     <Screen
       inTabs
+      layout="page"
       header={
         <Header
           title={`${greeting(new Date().getHours())}, ${profile?.name?.split(' ')[0] ?? ''}`}
           subtitle="What are we watching next?"
-          right={
+          right={wide ? undefined : (
             <>
               <IconButton name="magnify" label="Search" onPress={() => router.push('/search')} />
               <Link href="/settings" asChild>
                 <Pressable accessibilityRole="button" accessibilityLabel="Settings"><Avatar path={profile?.photo_path} size={40} /></Pressable>
               </Link>
             </>
-          }
+          )}
         />
       }>
       <Empty

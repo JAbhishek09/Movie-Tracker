@@ -1,9 +1,11 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, space } from '@/theme';
+import { PAGE, useLayout } from '@/lib/use-layout';
+import { colors, radius, space } from '@/theme';
 
 import { IconButton } from './icon';
 import { Txt } from './text';
@@ -33,27 +35,35 @@ type Props = {
   scroll?: boolean;
   /** Tab screens leave the bottom edge to the tab bar. */
   inTabs?: boolean;
+  /**
+   * Only matters on wide screens. "form" is a centred card for login and onboarding,
+   * "page" uses the full width, and "text" keeps lines short enough to read.
+   */
+  layout?: 'form' | 'page' | 'text';
 };
 
-export function Screen({ children, header, footer, scroll = true, inTabs }: Props) {
+export function Screen({ children, header, footer, scroll = true, inTabs, layout = 'form' }: Props) {
+  const { wide } = useLayout();
+  const card = wide && layout === 'form';
+  const column = { width: '100%', maxWidth: !wide || layout === 'page' ? PAGE : layout === 'text' ? 680 : undefined, alignSelf: 'center' } as const;
   return (
-    <SafeAreaView style={styles.fill} edges={inTabs ? ['top'] : ['top', 'bottom']}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <View style={styles.column}>
-          {header}
-          {scroll ? (
-            <ScrollView
-              style={styles.fill}
-              contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}>
-              {children}
-            </ScrollView>
-          ) : (
-            <View style={styles.fill}>{children}</View>
-          )}
-          {footer && <View style={styles.footer}>{footer}</View>}
-        </View>
+    <SafeAreaView style={[styles.fill, card && styles.stage]} edges={inTabs ? ['top'] : ['top', 'bottom']}>
+      {card && <LinearGradient colors={[colors.accentDim, colors.background]} style={StyleSheet.absoluteFill} pointerEvents="none" />}
+      <KeyboardAvoidingView style={card ? styles.card : styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <View style={[column, wide && !card && { paddingTop: space.md }]}>{header}</View>
+        {scroll ? (
+          // Full width, so the mouse wheel also works beside the column.
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={[styles.content, column]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={wide}>
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={{ flex: 1 }}>{children}</View>
+        )}
+        {footer && <View style={[styles.footer, column]}>{footer}</View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -61,7 +71,11 @@ export function Screen({ children, header, footer, scroll = true, inTabs }: Prop
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.background },
-  column: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  stage: { alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  card: {
+    width: '100%', maxWidth: 520, flexGrow: 0, flexShrink: 1, flexBasis: 780, overflow: 'hidden', padding: space.sm,
+    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background,
+  },
   header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, gap: space.xs },
   headerText: { flex: 1, justifyContent: 'center' },
   content: { flexGrow: 1, padding: space.lg, paddingTop: space.sm, gap: space.lg },

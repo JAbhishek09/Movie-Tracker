@@ -14,7 +14,7 @@ export default function Settings() {
   const { profile, session } = useSession();
   const [asking, setAsking] = useState(false);
   return (
-    <Screen header={<Header onBack={goBack} title="Settings" />}>
+    <Screen layout="text" header={<Header onBack={goBack} title="Settings" />}>
       <View style={styles.card}>
         <Avatar path={profile?.photo_path} size={64} />
         <View style={{ flex: 1 }}>

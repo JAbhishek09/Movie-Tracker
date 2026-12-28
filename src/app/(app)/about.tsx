@@ -10,7 +10,7 @@ import { colors, radius, space } from '@/theme';
 
 export default function About() {
   return (
-    <Screen header={<Header onBack={goBack} title="About" />}>
+    <Screen layout="text" header={<Header onBack={goBack} title="About" />}>
       <View style={{ alignItems: 'center', gap: space.md, paddingVertical: space.lg }}>
         <Brand large />
         <Txt tone="muted">Version {Constants.expoConfig?.version}</Txt>
