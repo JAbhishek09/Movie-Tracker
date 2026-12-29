@@ -28,6 +28,9 @@ function setup(responses: Record<string, unknown>, over: Partial<Deps> = {}) {
     readDetails: async () => null,
     saveDetails: async (details) => void saved.push(details),
     readOffers: async () => [],
+    mayLookUpLink: async () => true,
+    readLinks: async () => null,
+    saveLinks: async () => undefined,
     saveOffers: async () => undefined,
     now: () => NOW,
     ...over,
@@ -177,5 +180,55 @@ describe('movie data function', () => {
     const { deps, urls } = setup({ '/watch/providers/movie': { results: [one, two] }, '/watch/providers/tv': { results: [one] } });
     expect(await handle({ action: 'services', country: 'IN' }, deps)).toEqual([{ id: 2, name: 'Two', logoPath: '/2.jpg' }, { id: 1, name: 'One', logoPath: null }]);
     expect(urls[0]?.searchParams.get('watch_region')).toBe('IN');
+  });
+
+  it('finds direct links, keeps them, and drops anything that is not a known site', async () => {
+    const kept: unknown[] = [];
+    const option = (id: string, type: string, link: string, more = {}) => ({ service: { id }, type, link, ...more });
+    const calls: { url: URL; key: string }[] = [];
+    const over = {
+      linksKey: 'k',
+      readLinks: async () => ({ type: 'movie' as const, tmdbId: 27205, links: null, at: null }),
+      saveLinks: async (_c: string, _t: number, links: unknown) => void kept.push(links),
+      fetch: (async (url: URL, init: { headers: Record<string, string> }) => {
+        calls.push({ url, key: init.headers['X-API-Key'] ?? '' });
+        return { ok: true, status: 200, json: async () => ({ streamingOptions: { in: [
+          option('netflix', 'subscription', 'https://www.netflix.com/title/70131314/', { quality: 'hd' }), option('netflix', 'subscription', 'https://www.netflix.com/title/70131314/'),
+          option('prime', 'addon', 'https://app.primevideo.com/detail?gti=1', { addon: { name: 'Crunchyroll' } }),
+          option('hotstar', 'subscription', 'https://hotstar.com.evil.example/x'), option('zee5', 'subscription', 'http://www.zee5.com/x'),
+          option('constructor', 'free', 'https://x.example'), option('sonyliv', 'subscription', 'nonsense'),
+        ], us: [option('netflix', 'subscription', 'https://www.netflix.com/title/1/')] } }) };
+      }) as unknown as typeof fetch,
+    };
+    const { deps } = setup({}, over);
+    const links = await handle({ action: 'links', country: 'IN', titleId: 1 }, deps);
+    expect(links).toEqual([
+      { service: 'netflix', kind: 'subscription', channel: null, url: 'https://www.netflix.com/title/70131314/' },
+      { service: 'prime', kind: 'addon', channel: 'Crunchyroll', url: 'https://app.primevideo.com/detail?gti=1' },
+    ]);
+    expect(kept).toEqual([links]);
+    expect(calls[0]?.url.href).toBe('https://api.movieofthenight.com/v4/shows/movie/27205?country=in&series_granularity=show');
+    expect(calls[0]?.key).toBe('k');
+  });
+
+  it('uses saved links while they are new, and never fails because of the links service', async () => {
+    const old = [{ service: 'netflix' as const, kind: 'subscription' as const, channel: null, url: 'https://www.netflix.com/title/1' }];
+    const run = async (over: Partial<Deps>, at = new Date(NOW - 15 * 86_400_000).toISOString(), links: typeof old | null = old) => {
+      let asked = 0;
+      const saves: unknown[] = [];
+      const { deps } = setup({}, {
+        linksKey: 'k', readLinks: async () => ({ type: 'tv', tmdbId: 5, links, at }), saveLinks: async (_c, _t, l) => void saves.push(l), ...over,
+        fetch: (async (...args: Parameters<typeof fetch>) => { asked += 1; return (over.fetch ?? (async () => ({ ok: false, status: 429 })))(...args); }) as unknown as typeof fetch,
+      });
+      return { answer: await handle({ action: 'links', country: 'IN', titleId: 1 }, deps), asked, saves };
+    };
+    expect(await run({}, new Date(NOW - 1000).toISOString())).toEqual({ answer: old, asked: 0, saves: [] });
+    expect(await run({})).toEqual({ answer: old, asked: 1, saves: [] });
+    expect(await run({ fetch: (async () => { throw new Error('down'); }) as unknown as typeof fetch }, '', null)).toEqual({ answer: [], asked: 1, saves: [] });
+    expect(await run({ linksKey: undefined })).toEqual({ answer: old, asked: 0, saves: [] });
+    expect(await run({ mayLookUpLink: async () => false })).toEqual({ answer: old, asked: 0, saves: [] });
+    expect(await run({ fetch: (async () => ({ ok: false, status: 404 })) as unknown as typeof fetch })).toEqual({ answer: [], asked: 1, saves: [[]] });
+    const { deps } = setup({});
+    expect(await code(handle({ action: 'links', country: 'IN', titleId: 9 }, deps))).toBe('not_found');
   });
 });

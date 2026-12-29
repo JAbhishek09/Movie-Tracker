@@ -1,8 +1,11 @@
 import { withSupabase } from 'npm:@supabase/server@1';
 
-import { ApiError, type Details, handle, type Offer, type TitleType } from './handler.ts';
+import { ApiError, type Details, type DirectLink, handle, type Offer, type TitleType } from './handler.ts';
 
 const CALLS_PER_MINUTE = 60;
+// The free plan for direct links stops at 1,000 a month.
+const LINKS_PER_DAY = 40;
+const LINKS_PER_MONTH = 950;
 
 export default {
   fetch: withSupabase({ auth: 'user' }, async (request, ctx) => {
@@ -16,6 +19,29 @@ export default {
       const result = await handle(body, {
         token: Deno.env.get('TMDB_TOKEN'),
         fetch,
+        linksKey: Deno.env.get('WATCH_LINKS_KEY'),
+        mayLookUpLink: async () => {
+          const { data, error } = await db.rpc('use_link_lookup', { for_user: userId, per_day: LINKS_PER_DAY, per_month: LINKS_PER_MONTH });
+          if (error) throw error;
+          return data === true;
+        },
+        readLinks: async (country, titleId) => {
+          const [title, saved] = await Promise.all([
+            db.from('titles').select('type, tmdb_id').eq('id', titleId).maybeSingle(),
+            db.from('title_links').select('links, checked_at').eq('country', country).eq('title_id', titleId).maybeSingle(),
+          ]);
+          if (title.error) throw title.error;
+          if (saved.error) throw saved.error;
+          return title.data && {
+            type: title.data.type as TitleType, tmdbId: title.data.tmdb_id as number,
+            links: (saved.data?.links ?? null) as DirectLink[] | null, at: (saved.data?.checked_at ?? null) as string | null,
+          };
+        },
+        saveLinks: async (country, titleId, links) => {
+          const { error } = await db.from('title_links').upsert(
+            { title_id: titleId, country, links, checked_at: new Date().toISOString() }, { onConflict: 'title_id,country' });
+          if (error) throw error;
+        },
         withinQuota: async () => {
           const { data, error } = await db.rpc('use_tmdb_quota', { for_user: userId, per_minute: CALLS_PER_MINUTE });
           if (error) throw error;

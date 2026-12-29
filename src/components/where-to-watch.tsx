@@ -2,11 +2,12 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { countryName, offerKinds, useAvailability, useMyServices } from '@/features/services/api';
-import { serviceLink } from '@/features/services/links';
-import type { Service, Summary } from '@/features/titles/api';
+import { countryName, loadLinks, offerKinds, useAvailability, useMyServices } from '@/features/services/api';
+import { linkService, pickLink, serviceLink } from '@/features/services/links';
+import type { Offer, Service, Summary } from '@/features/titles/api';
 import { openLink } from '@/lib/open-link';
 import { useToast } from '@/lib/toast';
 import { colors, radius, space } from '@/theme';
@@ -35,15 +36,31 @@ export function WhereToWatch({ title }: { title: Summary }) {
   const found = query.data?.[0];
   const services = (country && mine.data?.services[country]) || [];
   const toast = useToast();
-  const open = (service: string) => {
-    const link = serviceLink(service, title.name, country ?? '');
-    const url = link?.url ?? found?.link;
-    if (!url) return toast(`Look for “${title.name}” on ${service}`);
-    if (link && !link.filled) {
-      void Clipboard.setStringAsync(title.name).then(() => toast(`Name copied. Paste it in the ${service} search`)).catch(() => undefined);
+  const [opening, setOpening] = useState<string | null>(null);
+  const open = async (offer: Offer) => {
+    const search = serviceLink(offer.name, title.name, country ?? '');
+    const fallback = search?.url ?? found?.link ?? null;
+    if (!country || (!fallback && !linkService(offer.name))) return toast(`Look for “${title.name}” on ${offer.name}`);
+    let direct: string | null = null;
+    const address = async () => {
+      // Not worth an error of its own. The search still opens.
+      direct = linkService(offer.name) ? pickLink(await loadLinks(country, title.id).catch(() => []), offer.name, offer.kind) : null;
+      const url = direct ?? fallback;
+      if (!url) throw new Error('no link');
+      return url;
+    };
+    setOpening(`${offer.kind}-${offer.id}`);
+    try {
+      await openLink(address());
+      if (!direct && search && !search.filled) {
+        const copied = await Clipboard.setStringAsync(title.name).catch(() => false);
+        toast(copied ? `Name copied. Paste it in the ${offer.name} search` : `Search for “${title.name}” there`);
+      }
+    } catch {
+      toast(`Could not open ${offer.name}`);
+    } finally {
+      setOpening(null);
     }
-    // Not awaited before opening, because browsers block a new tab that opens late.
-    openLink(url).catch(() => toast(`Could not open ${service}`));
   };
   const retry = () => void (mine.isError ? mine.refetch() : query.refetch());
 
@@ -63,12 +80,12 @@ export function WhereToWatch({ title }: { title: Summary }) {
                       {offers.map((offer) => {
                         const have = services.includes(offer.id) && (kind.value === 'stream' || kind.value === 'free');
                         return (
-                          <Pressable key={offer.id} accessibilityRole="link" accessibilityLabel={`Open ${offer.name}${have ? ', one of your services' : ''}`} onPress={() => open(offer.name)}
+                          <Pressable key={offer.id} accessibilityRole="link" accessibilityLabel={`Open ${offer.name}${have ? ', one of your services' : ''}`} aria-busy={opening === `${offer.kind}-${offer.id}`} disabled={opening !== null} onPress={() => void open(offer)}
                             style={({ pressed }) => [styles.service, have && styles.have, pressed && { opacity: 0.6 }]}>
                             <ServiceLogo service={offer} />
                             <Txt variant="small">{offer.name}</Txt>
                             {have && <Icon name="check" size={16} color={colors.accentText} />}
-                            <Icon name="open-in-new" size={14} color={colors.muted} />
+                            {opening === `${offer.kind}-${offer.id}` ? <ActivityIndicator size={14} color={colors.muted} /> : <Icon name="open-in-new" size={14} color={colors.muted} />}
                           </Pressable>
                         );
                       })}
@@ -76,7 +93,7 @@ export function WhereToWatch({ title }: { title: Summary }) {
                   </View>
                 );
               })}
-      {Boolean(found?.offers?.length) && <Txt variant="small" tone="muted">Tap a service to find this there.</Txt>}
+      {Boolean(found?.offers?.length) && <Txt variant="small" tone="muted">Tap a service to open this there.</Txt>}
       <JustWatchCredit />
       <View style={styles.wrap}>
         {found?.link && <Button kind="outline" icon="open-in-new" label="See links" onPress={() => void WebBrowser.openBrowserAsync(found.link ?? '')} />}
