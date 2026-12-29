@@ -39,6 +39,8 @@ npx supabase secrets set --env-file supabase/functions/.env --remote=YOUR_PROJEC
 npx supabase functions deploy tmdb --use-api --remote=YOUR_PROJECT_REF
 ```
 
+**Direct links to Netflix and others.** Make a free account at https://developers.movieofthenight.com and copy the API key. Add a second line to `supabase/functions/.env`: `WATCH_LINKS_KEY=` followed by the key. Then run both commands above again. The free plan allows 1,000 look-ups a month. Each title is looked up only when someone taps a service, then kept for 14 days. Without the key, or past the limit, the app opens the service's search instead.
+
 You can do this later. Until then, screens with movies say "Movie data is not set up yet", and you can skip the taste step.
 
 ## 4. Run on your phone

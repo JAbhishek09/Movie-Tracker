@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useSession } from '@/features/auth/session';
-import { type Availability, type Offer, type OfferKind, type Service, tmdb } from '@/features/titles/api';
+import { type Availability, type DirectLink, type Offer, type OfferKind, type Service, tmdb } from '@/features/titles/api';
 import { queryClient } from '@/lib/query';
 import { call } from '@/lib/supabase';
 
@@ -52,6 +52,10 @@ export function useAvailability(country: string | undefined, titleIds: number[],
     },
   });
 }
+
+/** Looked up only when someone taps a service, because each look-up counts. */
+export const loadLinks = (country: string, titleId: number) =>
+  queryClient.fetchQuery({ queryKey: ['links', country, titleId], staleTime: DAY, retry: false, queryFn: () => tmdb<DirectLink[]>({ action: 'links', country, titleId }) });
 
 /** Services a person has where the title is included, not rented or bought. */
 export const includedOn = (offers: Offer[] | null | undefined, mine: number[]) =>

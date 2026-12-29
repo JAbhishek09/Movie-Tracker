@@ -51,6 +51,7 @@ export const privacy: Part[] = [
     'Expo hosts the website and builds the apps.',
     'Google (Gmail) sends the codes for signing up, resetting a password and changing an email.',
     'TMDB supplies movie information and pictures. Pictures load straight from TMDB, so it sees your network address, but not who you are. Streaming information comes from JustWatch through TMDB.',
+    'Movie of the Night gives us the links that open a title on a streaming service. It gets the title’s number and country from our server, and nothing about you.',
     'YouTube opens if you choose to play a trailer.',
   ] },
   { heading: 'Why we use it', text: ['Only to run the features you use, keep people safe and fix problems. We use it because you agreed by creating an account. You can take that back at any time by deleting the account.'] },

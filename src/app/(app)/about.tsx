@@ -22,6 +22,8 @@ export default function About() {
         <Button kind="outline" icon="open-in-new" label="Visit TMDB" onPress={() => void WebBrowser.openBrowserAsync('https://www.themoviedb.org')} />
         <Txt>Where-to-watch information is provided by JustWatch.</Txt>
         <Button kind="outline" icon="open-in-new" label="Visit JustWatch" onPress={() => void WebBrowser.openBrowserAsync('https://www.justwatch.com')} />
+        <Txt>Direct links to titles: streaming availability information is provided by Streaming Availability API by Movie of the Night.</Txt>
+        <Button kind="outline" icon="open-in-new" label="Visit Streaming Availability API" onPress={() => void WebBrowser.openBrowserAsync('https://www.movieofthenight.com/about/api')} />
       </View>
     </Screen>
   );

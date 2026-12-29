@@ -56,8 +56,39 @@ export type Page<T> = {
 
 export type SavedOffers = { titleId: number; type: TitleType; tmdbId: number; offers: Offer[] | null; link: string | null; at: string | null };
 export type NewTitle = Omit<Summary, 'id'>;
+/** Opens one title on one service. `channel` is set when it is part of an extra channel there. */
+export type DirectLink = { service: LinkService; kind: 'subscription' | 'free' | 'rent' | 'buy' | 'addon'; channel: string | null; url: string };
+export type LinkService = keyof typeof LINK_SITES;
+// Only links to these sites are passed on to the app.
+const LINK_SITES = {
+  netflix: ['netflix.com'], prime: ['primevideo.com', 'amazon.com', 'amazon.in', 'amazon.co.uk', 'amazon.de'], hotstar: ['hotstar.com'],
+  sonyliv: ['sonyliv.com'], zee5: ['zee5.com'], apple: ['apple.com'], crunchyroll: ['crunchyroll.com'], mubi: ['mubi.com'],
+};
+const LINK_KINDS = ['subscription', 'free', 'rent', 'buy', 'addon'] as const;
+type RawLink = { service?: { id?: string }; type?: string; link?: string; addon?: { name?: string } };
+
+export function toLinks(raw: RawLink[] | undefined): DirectLink[] {
+  const found: DirectLink[] = [];
+  for (const option of Array.isArray(raw) ? raw : []) {
+    const service = option.service?.id as LinkService;
+    const kind = LINK_KINDS.find((k) => k === option.type);
+    if (!kind || !Object.hasOwn(LINK_SITES, service ?? '') || !option.link || !URL.canParse(option.link)) continue;
+    const { protocol, hostname, href } = new URL(option.link);
+    if (protocol !== 'https:' || !LINK_SITES[service].some((site) => hostname === site || hostname.endsWith(`.${site}`))) continue;
+    const channel = option.addon?.name ?? null;
+    // The same page is listed once for each picture quality.
+    if (!found.some((l) => l.service === service && l.kind === kind && l.channel === channel)) found.push({ service, kind, channel, url: href });
+  }
+  return found;
+}
+
 export type Deps = {
   token: string | undefined;
+  /** Key for direct links. Without it the app opens each service's search instead. */
+  linksKey?: string;
+  mayLookUpLink: () => Promise<boolean>;
+  readLinks: (country: string, titleId: number) => Promise<{ type: TitleType; tmdbId: number; links: DirectLink[] | null; at: string | null } | null>;
+  saveLinks: (country: string, titleId: number, links: DirectLink[]) => Promise<void>;
   fetch: typeof fetch;
   withinQuota: () => Promise<boolean>;
   /** Saves titles and returns their ids, keyed `type:tmdbId`. */
@@ -82,6 +113,7 @@ const BASE = 'https://api.tmdb.org/3';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FRESH_MS = 7 * DAY_MS;
 export const MAX_TITLES = 20;
+const LINKS_FRESH_MS = 14 * DAY_MS;
 
 const GENRE_NAMES: Record<number, string> = {
   28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime', 99: 'Documentary',
@@ -372,6 +404,36 @@ export async function handle(body: unknown, deps: Deps): Promise<unknown> {
       }));
       if (fresh.length > 0) await deps.saveOffers(country, fresh);
       return answer;
+    }
+
+    // Direct links from Streaming Availability API by Movie of the Night, credited on the About page.
+    // Never fails because of that service: the app then opens a search instead.
+    case 'links': {
+      const country = countryOf(input.country);
+      const titleId = whole(input.titleId, 1, Number.MAX_SAFE_INTEGER);
+      const saved = await deps.readLinks(country, titleId);
+      if (!saved) throw new ApiError(404, 'not_found');
+      const now = deps.now?.() ?? Date.now();
+      if (saved.links && saved.at && now - Date.parse(saved.at) < LINKS_FRESH_MS) return saved.links;
+      if (!deps.linksKey || !(await deps.mayLookUpLink())) return saved.links ?? [];
+      try {
+        const url = new URL(`https://api.movieofthenight.com/v4/shows/${saved.type}/${saved.tmdbId}`);
+        url.searchParams.set('country', country.toLowerCase());
+        url.searchParams.set('series_granularity', 'show');
+        const response = await deps.fetch(url, { headers: { 'X-API-Key': deps.linksKey, Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+        // "Not known there" is an answer worth keeping too. Anything else may be better next time.
+        if (!response.ok && response.status !== 404) {
+          console.error('direct links refused', response.status);
+          return saved.links ?? [];
+        }
+        const raw = response.ok ? ((await response.json()) as { streamingOptions?: Record<string, RawLink[]> }) : {};
+        const links = toLinks(raw.streamingOptions?.[country.toLowerCase()]);
+        await deps.saveLinks(country, titleId, links);
+        return links;
+      } catch (error) {
+        console.error('direct links failed', error instanceof Error ? error.name : 'unknown');
+        return saved.links ?? [];
+      }
     }
 
     case 'services': {

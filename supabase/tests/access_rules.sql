@@ -105,6 +105,8 @@ select t.ok((select count(*) = 2 from public.titles), 'signed-in users can read 
 select t.refused($$insert into public.titles (tmdb_id, type, name) values (1, 'movie', 'Fake')$$, 'the app cannot add titles');
 select t.refused($$update public.titles set name = 'Fake'$$, 'the app cannot change titles');
 select t.refused($$select public.use_tmdb_quota(auth.uid(), 5)$$, 'the app cannot touch request limits');
+select t.refused($$select public.use_link_lookup(auth.uid(), 5, 5)$$, 'or the direct link limits');
+select t.refused($$select * from public.title_links$$, 'saved links cannot be read directly');
 select t.refused('select * from private.api_usage', 'the app cannot read request limits');
 
 -- Friend requests
@@ -723,6 +725,11 @@ set role service_role;
 select t.ok(public.use_tmdb_quota('00000000-0000-0000-0000-00000000000a', 2), 'call 1 of 2 passes');
 select t.ok(public.use_tmdb_quota('00000000-0000-0000-0000-00000000000a', 2), 'call 2 of 2 passes');
 select t.ok(not public.use_tmdb_quota('00000000-0000-0000-0000-00000000000a', 2), 'call 3 of 2 is stopped');
+select t.ok(public.use_link_lookup(a, 1, 2) and not public.use_link_lookup(a, 1, 2), 'one person cannot use more links than a day allows') from (values ('00000000-0000-0000-0000-00000000000a'::uuid)) v (a);
+reset role;
+select t.ok((select calls = 1 from private.link_months), 'and a refused one is not counted');
+set role service_role;
+select t.ok(public.use_link_lookup(a, 9, 2) and not public.use_link_lookup(a, 9, 2), 'everyone together stops at the month limit') from (values ('00000000-0000-0000-0000-00000000000a'::uuid)) v (a);
 reset role;
 
 delete from auth.users;
