@@ -54,10 +54,11 @@ test('the spreadsheet has every section and equal columns', () => {
     recommendationsSent: [{ ...t, to: 'b', note: '', reasons: ['story'], at: '' }], recommendationsReceived: [{ ...t, from: 'b', note: '', reasons: [], status: 'inbox', at: '' }],
     comments: [{ ...t, reviewBy: 'b', comment: 'x', at: '' }], likes: [{ ...t, reviewBy: 'b', at: '' }],
     groups: [{ name: 'G', role: 'owner', joinedAt: '', titlesAdded: [{ ...t, addedAt: '' }], recommendations: [{ ...t, note: '', reasons: [], at: '' }] }],
+    plans: [{ ...t, group: 'G', startedByMe: true, bookedByMe: false, going: true, showsAdded: [{ cinema: 'PVR', startsAt: '', price: 350, link: null, note: '' }], votedFor: ['PVR'] }],
     reports: [{ kind: 'person', reason: 'spam', details: '', status: 'open', at: '' }], feedback: [{ kind: 'idea', body: 'x', at: '' }],
   };
   const lines = toCsv(data).trim().split('\r\n');
-  expect(lines).toHaveLength(1 + 2 + 5 + 2 + 2 + 2 + 2 + 3 + 2);
+  expect(lines).toHaveLength(1 + 2 + 5 + 2 + 2 + 2 + 2 + 3 + 2 + 2);
   const commas = lines.map((line) => line.replace(/"(?:[^"]|"")*"/g, '').split(',').length);
   expect(new Set(commas).size).toBe(1);
   expect(lines[1]).toContain('अभिषेक');

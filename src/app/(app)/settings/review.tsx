@@ -41,7 +41,7 @@ export default function Review() {
 const outcomes = { nothing: 'Closed, nothing changed', removed: 'Content removed', suspended: 'Person suspended', account_deleted: 'Their account was deleted' } as const;
 const removing: Record<Report['kind'], string> = {
   person: 'Their name, username, photo and bio are replaced with blank ones.', review: 'The text is erased. Their verdict stays.', comment: 'The comment is deleted.',
-  recommendation: 'The note is erased. The title stays recommended.', list: 'The list becomes private.', group: 'The group’s name, photo and description are replaced with blank ones.', group_post: 'The note is erased. The title stays.',
+  recommendation: 'The note is erased. The title stays recommended.', list: 'The list becomes private.', group: 'The group’s name, photo and description are replaced with blank ones.', group_post: 'The note is erased. The title stays.', plan_option: 'The cinema, note and link are erased. The votes stay.',
 };
 
 function Reports({ items }: { items: Report[] }) {

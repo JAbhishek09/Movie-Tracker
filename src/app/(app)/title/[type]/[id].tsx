@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { BookTickets } from '@/components/book-tickets';
 import { Button } from '@/components/button';
 import { Episodes } from '@/components/episodes';
 import { IconButton } from '@/components/icon';
@@ -133,6 +134,7 @@ function Body({ title }: { title: Details }) {
       )}
       <MyRecord title={title} />
       {opinions?.mine && profile?.username && <MyReviewActivity review={opinions.mine} username={profile.username} titleId={title.id} />}
+      <BookTickets title={title} />
       <WhereToWatch title={title} />
       {facts.some(([, value]) => value) && (
         <View style={styles.facts}>

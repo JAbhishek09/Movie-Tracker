@@ -10,7 +10,8 @@ export type Recommendation = {
 };
 export type Notice = {
   id: number; kind: 'friend_request' | 'friend_accepted' | 'recommendation' | 'recommendation_watched' | 'review_liked' | 'review_commented' | 'review_replied'
-    | 'group_invite' | 'group_joined' | 'group_titles' | 'group_recommended' | 'group_owner';
+    | 'group_invite' | 'group_joined' | 'group_titles' | 'group_recommended' | 'group_owner'
+    | 'group_plan' | 'group_plan_chosen' | 'group_plan_changed' | 'group_plan_cancelled';
   actor: Person; title: Summary | null; recommendationId: number | null; author: string | null;
   group: { id: number; name: string } | null; amount: number; createdAt: string; readAt: string | null;
 };
@@ -55,6 +56,10 @@ export function noticeText(notice: Notice) {
     case 'group_joined': return `${notice.actor.name} joined ${group}`;
     case 'group_titles': return notice.amount > 1 ? `${notice.amount} new titles in ${group}` : `${notice.actor.name} added ${title} to ${group}`;
     case 'group_recommended': return `${notice.actor.name} recommended ${title} to ${group}`;
+    case 'group_plan': return `${notice.actor.name} is planning ${title} with ${group}. Vote for a show`;
+    case 'group_plan_chosen': return `${notice.actor.name} chose the show for ${title} in ${group}. Are you going?`;
+    case 'group_plan_changed': return `The plan for ${title} in ${group} changed. Have another look`;
+    case 'group_plan_cancelled': return `${notice.actor.name} cancelled ${title} in ${group}`;
     case 'group_owner': return `You are now the owner of ${group}`;
   }
 }

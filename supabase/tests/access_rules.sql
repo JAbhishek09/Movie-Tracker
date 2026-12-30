@@ -720,6 +720,123 @@ do $$ declare c record; n integer; begin
   perform t.ok(true, 'nothing with their id is left in any table');
 end $$;
 
+-- M6A. Anu owns the group, Bina and Dev are members, Zoya is not. Anu and Bina are friends.
+insert into auth.users (id, email) select ('00000000-0000-0000-0000-0000000006' || x)::uuid, x || '@example.com' from unnest(array['f1', 'f2', 'f3', 'f4']) x;
+update public.profiles set adult_confirmed_at = now(), name = initcap(v.u), username = v.u || '.m6', onboarding_step = 'done'
+  from (values ('f1', 'anu'), ('f2', 'bina'), ('f3', 'dev'), ('f4', 'zoya')) v (x, u) where id = ('00000000-0000-0000-0000-0000000006' || v.x)::uuid;
+create temp table m6 (k text primary key, v bigint); grant all on m6 to authenticated;
+create function t.v(key text) returns bigint language sql stable as $$ select v from m6 where k = key $$;
+create function t.plan(n integer default 0) returns json language sql stable as $$ select public.group_plans(t.v('g')) -> n $$;
+grant execute on function t.v(text), t.plan(integer) to authenticated;
+set role authenticated;
+select t.sign_in('00000000-0000-0000-0000-0000000006f1');
+insert into m6 values ('g', public.save_group('Friday films'));
+reset role;
+insert into public.group_members (group_id, user_id, joined_at) select t.v('g'), ('00000000-0000-0000-0000-0000000006' || x)::uuid, now() + interval '1 second' from unnest(array['f2', 'f3']) x;
+delete from public.notifications;
+set role anon;
+select t.sign_in(null);
+select t.refused('select public.' || f, 'signed out: cannot call ' || f) from unnest(array['group_plans(1)', 'start_plan(1, 1, ''x'', now())', 'cancel_plan(1)', 'vote_plan_option(1, true)', 'book_plan(1, true)']) f;
+reset role;
+set role authenticated;
+
+select t.sign_in('00000000-0000-0000-0000-0000000006f2');
+select t.refused('select * from public.' || x, 'cannot read ' || x || ' directly') from unnest(array['group_plans', 'plan_options', 'plan_votes', 'plan_answers']) x;
+insert into m6 select 'p', public.start_plan(t.v('g'), 1, ' PVR Juhu ', now() + interval '2 days', 350, 'https://in.bookmyshow.com/movies/mumbai/x/ET1', 'Recliners');
+insert into m6 select 'o1', (t.plan() -> 'options' -> 0 ->> 'id')::bigint;
+select t.ok(t.plan() ->> 'status' = 'open' and t.plan() -> 'options' -> 0 ->> 'cinema' = 'PVR Juhu' and json_array_length(t.plan() -> 'options' -> 0 -> 'voters') = 1, 'any member can start a plan, and votes for their own show');
+select t.fails(format($$select public.start_plan(t.v('g'), 1, 'X', now() + interval '1 day', 1, %L)$$, l), 'P0423', 'link refused: ' || l) from unnest(array[
+  'http://in.bookmyshow.com/x', 'https://bookmyshow.com.evil.example/x', 'https://evil.example/bookmyshow.com', 'https://bookmyshow.com@evil.example', 'https://evilbookmyshow.com/', 'javascript:alert(1)', 'https://bookmyshow.com/a b']) l;
+select t.fails($$select public.start_plan(t.v('g'), 1, 'F' || 'aggot hall', now() + interval '1 day')$$, 'P0422', 'the word filter covers plans');
+select t.refused($$select public.start_plan(t.v('g'), 1, 'X', now() - interval '1 hour')$$, 'a show in the past is refused');
+select t.refused($$select public.start_plan(t.v('g'), 1, 'X', now() + interval '1 day', -5)$$, 'a price below zero is refused');
+select t.sign_in('00000000-0000-0000-0000-0000000006f3');
+select t.ok((select n ->> 'kind' = 'group_plan' from json_array_elements(public.my_notifications()) n), 'the others hear about a new plan');
+insert into m6 select 'o2', public.add_plan_option(t.v('p'), 'Cinepolis Andheri', now() + interval '3 days', 220, 'https://www.district.in/movies/x');
+select public.vote_plan_option(t.v('o1'), true);
+select t.ok(json_array_length(t.plan() -> 'options' -> 0 -> 'voters') = 2, 'a member can vote for more than one show');
+select t.refused($$select public.choose_plan_option(t.v('p'), t.v('o2'))$$, 'a member who did not start it cannot choose');
+select t.refused($$select public.cancel_plan(t.v('p'))$$, 'or cancel');
+select t.refused($$select public.edit_plan_option(t.v('o1'), 'Mine now', now() + interval '1 day')$$, 'or change someone else''s show');
+select t.refused($$select public.remove_plan_option(t.v('o1'))$$, 'or remove it');
+select t.refused($$select public.answer_plan(t.v('p'), true)$$, 'nobody can answer before a show is chosen');
+select t.refused($$select public.book_plan(t.v('p'), true)$$, 'or book');
+select t.sign_in('00000000-0000-0000-0000-0000000006f4');
+select t.refused(q, 'outsider: ' || q) from unnest(array['select public.group_plans(t.v(''g''))', 'select public.start_plan(t.v(''g''), 1, ''x'', now() + interval ''1 day'')',
+  'select public.add_plan_option(t.v(''p''), ''x'', now() + interval ''1 day'')', 'select public.vote_plan_option(t.v(''o1''), true)', 'select public.edit_plan_option(t.v(''o1''), ''x'', now() + interval ''1 day'')',
+  'select public.remove_plan_option(t.v(''o1''))', 'select public.choose_plan_option(t.v(''p''), t.v(''o1''))', 'select public.answer_plan(t.v(''p''), true)', 'select public.book_plan(t.v(''p''), true)',
+  'select public.cancel_plan(t.v(''p''))', 'select public.send_report(''plan_option'', t.v(''o1'')::text, ''spam'')']) q;
+
+select t.sign_in('00000000-0000-0000-0000-0000000006f2');
+select public.choose_plan_option(t.v('p'), t.v('o2'));
+select t.ok(t.plan() ->> 'status' = 'chosen' and json_array_length(t.plan() -> 'answers') = 1, 'the planner can choose any show');
+select t.refused($$select public.add_plan_option(t.v('p'), 'Late', now() + interval '1 day')$$, 'no more shows once one is chosen');
+select t.refused($$select public.vote_plan_option(t.v('o1'), true)$$, 'and no more votes');
+select t.refused($$select public.remove_plan_option(t.v('o2'))$$, 'the chosen show cannot be removed');
+select t.sign_in('00000000-0000-0000-0000-0000000006f1');
+select public.answer_plan(t.v('p'), true);
+select t.sign_in('00000000-0000-0000-0000-0000000006f3');
+select public.answer_plan(t.v('p'), false);
+select t.ok(json_array_length(t.plan() -> 'answers') = 3, 'everyone can answer');
+select public.edit_plan_option(t.v('o2'), 'Cinepolis Andheri', (select (t.plan() -> 'options' -> 1 ->> 'startsAt')::timestamptz), 260);
+select t.ok(json_array_length(t.plan() -> 'answers') = 0, 'a new price asks everyone again');
+select t.sign_in('00000000-0000-0000-0000-0000000006f1');
+select t.ok((select array_agg(n ->> 'kind') @> array['group_plan', 'group_plan_chosen', 'group_plan_changed'] from json_array_elements(public.my_notifications()) n), 'and tells them');
+select public.book_plan(t.v('p'), true);
+select t.ok(t.plan() ->> 'status' = 'booked' and t.plan() -> 'bookedBy' ->> 'username' = 'anu.m6', 'any member can say it is booked');
+select t.sign_in('00000000-0000-0000-0000-0000000006f3');
+select t.refused($$select public.edit_plan_option(t.v('o2'), 'Elsewhere', now() + interval '1 day')$$, 'a booked show cannot be changed');
+select t.refused($$select public.book_plan(t.v('p'), false)$$, 'someone else cannot undo a booking');
+select t.sign_in('00000000-0000-0000-0000-0000000006f1');
+select public.book_plan(t.v('p'), false);
+select public.choose_plan_option(t.v('p'), null);
+select t.ok(t.plan() ->> 'status' = 'open' and t.plan() ->> 'optionId' is null, 'the group owner can open the choice again');
+select public.send_report('plan_option', t.v('o2')::text, 'spam');
+select public.block_person('00000000-0000-0000-0000-0000000006f3');
+select t.ok((select o ->> 'addedBy' is null and o ->> 'note' = '' from json_array_elements(t.plan() -> 'options') o where (o ->> 'id')::bigint = t.v('o2'))
+  and not exists (select 1 from json_array_elements(t.plan() -> 'options') o, json_array_elements(o -> 'voters') x where x ->> 'username' = 'dev.m6'), 'someone you blocked is not named');
+select public.unblock_person('00000000-0000-0000-0000-0000000006f3');
+do $$ begin for i in 1..5 loop perform public.start_plan(t.v('g'), 2, 'Hall', now() + interval '1 day'); end loop; perform t.ok(false, 'plan limit');
+  exception when sqlstate 'P0429' then perform t.ok(true, 'five live plans at most'); end $$;
+
+-- The city is private, and must look like one
+update public.profiles set city = 'mumbai';
+select t.refused($$update public.profiles set city = 'https://x'$$, 'a city is a plain word');
+select t.sign_in('00000000-0000-0000-0000-0000000006f2');
+select t.ok(not exists (select 1 from public.profiles where city is not null) and public.person_page('anu.m6')::text not like '%mumbai%', 'nobody else sees your city');
+
+-- Leaving, over, download, delete
+select t.sign_in('00000000-0000-0000-0000-0000000006f3');
+select t.login_at(5);
+select t.ok((select jsonb_array_length(d -> 'plans') = 1 and d -> 'plans' -> 0 -> 'showsAdded' -> 0 ->> 'price' = '260' from public.export_my_data() d), 'the download has your plans');
+select set_config('request.jwt.claims', '', false);
+select public.leave_group(t.v('g'));
+reset role;
+select t.ok(not exists (select 1 from public.plan_votes where person = '00000000-0000-0000-0000-0000000006f3') and exists (select 1 from public.plan_options where added_by = '00000000-0000-0000-0000-0000000006f3'), 'leaving takes your votes, the show stays');
+update public.group_plans set status = 'chosen', option_id = t.v('o1') where id = t.v('p');
+update public.plan_options set starts_at = now() - interval '5 hours' where id = t.v('o1');
+set role authenticated;
+select t.sign_in('00000000-0000-0000-0000-0000000006f2');
+select t.ok((t.plan() ->> 'over')::boolean, 'a plan is over some hours after the show');
+select t.refused($$select public.cancel_plan(t.v('p'))$$, 'and can no longer change');
+insert into m6 select 'p2', public.start_plan(t.v('g'), 1, 'Regal', now() + interval '2 days', 300);
+select t.ok(t.v('p2') is not null, 'which leaves room for a new one');
+select public.cancel_plan(t.v('p2'));
+select t.ok(t.plan() ->> 'status' = 'cancelled', 'the planner can cancel');
+reset role;
+delete from auth.users where id = '00000000-0000-0000-0000-0000000006f2';
+select t.ok((select made_by is null from public.group_plans where id = t.v('p')) and (select added_by is null from public.plan_options where id = t.v('o1')), 'after deletion a plan stays without a name');
+do $$ declare c record; n integer; begin
+  for c in select table_schema s, table_name tn, column_name cn from information_schema.columns join information_schema.tables using (table_schema, table_name)
+      where table_schema in ('public', 'private') and table_type = 'BASE TABLE' and data_type in ('uuid', 'text', 'jsonb') loop
+    execute format('select count(*) from %I.%I where %I::text like %L', c.s, c.tn, c.cn, '%0000000006f2%') into n;
+    if n > 0 then raise exception 'FAILED: % is left in %.%', n, c.tn, c.cn; end if;
+  end loop;
+  perform t.ok(true, 'and nothing with their id is left');
+end $$;
+delete from public.groups where id = t.v('g');
+select t.ok(not exists (select 1 from public.group_plans where group_id = t.v('g')), 'deleting a group deletes its plans');
+
 -- Request limit
 set role service_role;
 select t.ok(public.use_tmdb_quota('00000000-0000-0000-0000-00000000000a', 2), 'call 1 of 2 passes');

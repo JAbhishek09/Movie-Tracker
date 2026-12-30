@@ -21,3 +21,5 @@ These override the PRD wherever they differ. Items marked * are defaults Claude 
 | 15 | Web layout | Screens 900px and wider get a side menu, wider pages and more columns. Phones keep the original layout. This changes the PRD's phone-only rule for web; tablet apps are still not supported |
 | 16 | Name | Kya Dekhu, with the app ID `app.kyadekhu.mobile`. Chosen before the first store upload, because the ID can never change |
 | 17 | Moderation | One owner reviews reports, within 24 hours. Suspended people keep access to their own data |
+| 18 | Tickets | Kya Dekhu links to BookMyShow and District, and never sells, scrapes or handles money. Prices are typed in by group members |
+| 19 | Movie nights | Any group member can start one. Its maker or the group's owner picks the show. Votes show names |

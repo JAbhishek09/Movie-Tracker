@@ -1,6 +1,6 @@
 # M6A plan: Tickets and movie nights
 
-**Status: waiting for the owner's approval.**
+**Status: approved with all five recommended choices, and built.**
 
 **Done when:** you can go from a movie that is in cinemas to a booking site in one tap, and a group can pick a show together at the best price anyone found.
 
@@ -78,3 +78,11 @@ The usual release steps: database, the `tmdb` server function, the website and a
 | 3 | Who picks the final show? | The plan's maker or the group owner | The option with the most votes wins by itself |
 | 4 | Can everyone see who voted? | Yes, names are shown | Only the number of votes |
 | 5 | Which cities? | A list of about 40 big Indian cities, plus "Other", which opens the site's main page | Type any city |
+
+## Changes made while building
+
+- The city list has 53 cities, plus “Another city”.
+- BookMyShow opens on the city's page only for the ten biggest cities. The others open its front page, which asks for the city.
+- “Plan with a group” is on every movie, because TMDB does not know every Indian release date.
+- Show times are always Indian time, whatever the phone is set to.
+- Old plans stay in the group under Past. After the show, people who went are asked for their verdict.

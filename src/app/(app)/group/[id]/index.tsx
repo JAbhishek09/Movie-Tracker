@@ -1,15 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ChipRow } from '@/components/chips';
 import { GroupGate } from '@/components/group-gate';
 import { EventRow, Faces, GroupPicture } from '@/components/groups';
 import { Icon, IconButton } from '@/components/icon';
+import { PlanCard } from '@/components/plans';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
-import { Empty } from '@/components/state-view';
+import { Empty, ErrorState, Loading } from '@/components/state-view';
 import { Txt } from '@/components/text';
 import { TitleRow } from '@/components/titles';
 import { useSession } from '@/features/auth/session';
@@ -19,12 +20,16 @@ import { type GroupEvent, type GroupPage, groupStats, type GroupTitle, watchersO
 import { useLibrary } from '@/features/library/api';
 import { diaryHeading, isoDay, watchTime } from '@/features/library/lists';
 import { useSheet } from '@/features/library/sheets';
+import { usePlanActions, usePlans } from '@/features/plans/api';
+import { openPlan, PickMovieSheet, ShowSheet } from '@/features/plans/sheets';
+import { planTime } from '@/features/plans/types';
 import { ReportButton } from '@/features/safety/report';
+import type { Summary } from '@/features/titles/api';
 import { plural } from '@/features/titles/format';
 import { PAGE } from '@/lib/use-layout';
 import { colors, radius, space } from '@/theme';
 
-type Tab = 'overview' | 'watchlist' | 'activity';
+type Tab = 'overview' | 'watchlist' | 'plans' | 'activity';
 
 export default function GroupScreen() {
   return <GroupGate>{(page) => <Loaded key={page.group.id} page={page} />}</GroupGate>;
@@ -32,20 +37,21 @@ export default function GroupScreen() {
 
 function Loaded({ page }: { page: GroupPage }) {
   const params = useLocalSearchParams<{ tab?: string; invite?: string }>();
-  const tab: Tab = params.tab === 'watchlist' || params.tab === 'activity' ? params.tab : 'overview';
+  const tab: Tab = params.tab === 'watchlist' || params.tab === 'activity' || params.tab === 'plans' ? params.tab : 'overview';
   const [inviting, setInviting] = useState(params.invite === '1');
   const { group } = page;
+  const live = usePlans(group.id).data?.filter((p) => !p.over).length ?? 0;
   const show = (next: Tab) => router.setParams({ tab: next });
   return (
     <Screen layout="page" scroll={false} header={<Header onBack={goBack} title={group.name} subtitle={plural(group.members, 'member')}
       right={<IconButton name="cog-outline" label="Group settings" onPress={() => router.push({ pathname: '/group/[id]/settings', params: { id: String(group.id) } })} />} />}>
       <View style={styles.tabs}>
         <ChipRow<Tab> label="Group" value={tab} onChange={show} options={[
-          { value: 'overview', label: 'Overview' }, { value: 'watchlist', label: `Watchlist (${page.titles.length})` }, { value: 'activity', label: 'Activity' },
+          { value: 'overview', label: 'Overview' }, { value: 'watchlist', label: `Watchlist (${page.titles.length})` }, { value: 'plans', label: live > 0 ? `Movie nights (${live})` : 'Movie nights' }, { value: 'activity', label: 'Activity' },
         ]} />
       </View>
       {tab === 'overview' ? <Overview page={page} onInvite={() => setInviting(true)} show={show} />
-        : tab === 'watchlist' ? <Watchlist page={page} /> : <Activity page={page} />}
+        : tab === 'watchlist' ? <Watchlist page={page} /> : tab === 'plans' ? <Plans page={page} /> : <Activity page={page} />}
       {inviting && <InviteSheet page={page} onClose={() => { setInviting(false); router.setParams({ invite: undefined }); }} />}
     </Screen>
   );
@@ -57,6 +63,7 @@ function Overview({ page, onInvite, show }: { page: GroupPage; onInvite: () => v
   const { group, members } = page;
   const me = useSession().session?.user.id;
   const stats = groupStats(page);
+  const plans = (usePlans(group.id).data ?? []).filter((p) => !p.over).sort((a, b) => Date.parse(planTime(a)) - Date.parse(planTime(b)));
   return (
     <FlatList
       data={page.activity.slice(0, 5)}
@@ -80,6 +87,15 @@ function Overview({ page, onInvite, show }: { page: GroupPage; onInvite: () => v
           </Pressable>
           <Button kind="outline" icon="account-plus-outline" label="Invite people" onPress={onInvite} />
           <Button icon="plus" label="Add titles" onPress={() => addTitles(page)} />
+          {plans[0] ? (
+            <>
+              <View style={styles.heading}>
+                <Txt variant="heading">Next movie night</Txt>
+                {plans.length > 1 && <Button kind="link" label={`See all ${plans.length}`} onPress={() => show('plans')} />}
+              </View>
+              <PlanCard plan={plans[0]} groupId={group.id} />
+            </>
+          ) : <Button kind="outline" icon="ticket-confirmation-outline" label="Plan a movie night" onPress={() => show('plans')} />}
           <View style={styles.stats}>
             {[[String(page.titles.length), 'Shared'], [String(stats.watched), 'Watched'], [watchTime(stats.minutes), 'Watch time']].map(([value, label]) => (
               <View key={label} style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
@@ -149,6 +165,32 @@ function GroupTitleSheet({ page, item, onClose }: { page: GroupPage; item: Group
       <Button kind="outline" icon="dots-horizontal" label="More options" onPress={then(() => open({ kind: 'actions', title: item.title }))} />
       {item.canRemove && <Button kind="link" label="Remove from this group" onPress={then(() => void remove(page.group, item.title))} />}
     </Sheet>
+  );
+}
+
+function Plans({ page }: { page: GroupPage }) {
+  const plans = usePlans(page.group.id);
+  const { start } = usePlanActions();
+  const [picking, setPicking] = useState(false);
+  const [title, setTitle] = useState<Summary | null>(null);
+  const all = plans.data ?? [];
+  const soon = all.filter((p) => !p.over).sort((a, b) => Date.parse(planTime(a)) - Date.parse(planTime(b)));
+  const past = all.filter((p) => p.over);
+  return (
+    <ScrollView contentContainerStyle={styles.page}>
+      {plans.isPending ? <Loading /> : !plans.data ? <ErrorState error={plans.error} onRetry={() => void plans.refetch()} /> : (
+        <>
+          {soon.length < 5 && <Button icon="ticket-confirmation-outline" label="Plan a movie night" onPress={() => setPicking(true)} />}
+          {all.length === 0 && <Empty icon="popcorn" title="No movie nights yet" body="Pick a movie, add shows and prices, and let everyone vote for what works." />}
+          {soon.map((plan) => <PlanCard key={plan.id} plan={plan} groupId={page.group.id} />)}
+          {past.length > 0 && <Txt variant="heading">Past</Txt>}
+          {past.map((plan) => <PlanCard key={plan.id} plan={plan} groupId={page.group.id} />)}
+        </>
+      )}
+      {picking && <PickMovieSheet page={page} onClose={() => setPicking(false)} onPick={(movie) => { setPicking(false); setTitle(movie); }} />}
+      {title && <ShowSheet title="Plan a movie night" subtitle={title.name} action="Start planning" onClose={() => setTitle(null)}
+        onSave={async (input) => openPlan(page.group.id, await start(page.group.id, title.id, input))} />}
+    </ScrollView>
   );
 }
 
