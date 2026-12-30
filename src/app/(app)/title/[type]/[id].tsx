@@ -13,6 +13,7 @@ import { AppPersonRow, PeopleCard } from '@/components/person-rows';
 import { FriendReview, MyReviewActivity } from '@/components/reviews';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
+import { MakerNames, MoreFrom } from '@/components/suggestions';
 import { Txt } from '@/components/text';
 import { MyRecord, TitleActions } from '@/components/title-actions';
 import { TitleShelf } from '@/components/title-grid';
@@ -23,7 +24,7 @@ import { useSheet } from '@/features/library/sheets';
 import { useRecommendations } from '@/features/social/api';
 import { useOpinions } from '@/features/social/reviews';
 import { sendersOf } from '@/features/social/types';
-import { type Details, useTitle } from '@/features/titles/api';
+import { type Details, type Maker, useTitle } from '@/features/titles/api';
 import { joinFacts, longDate, money, plural, runtime, years } from '@/features/titles/format';
 import { shareText } from '@/lib/share';
 import { useLayout } from '@/lib/use-layout';
@@ -87,6 +88,8 @@ function Body({ title }: { title: Details }) {
       {title.overview !== '' && <Txt>{title.overview}</Txt>}
     </>
   );
+  const makers = title.makers ?? [];
+  const named: Record<string, Maker[]> = { [isMovie ? 'Director' : 'Created by']: makers.filter((m) => m.role !== 'actor'), Cast: makers.filter((m) => m.role === 'actor') };
   const facts: [string, string | null][] = [
     [isMovie ? 'Director' : 'Created by', title.directors.join(', ') || null],
     ['Cast', title.cast.join(', ') || null],
@@ -141,12 +144,13 @@ function Body({ title }: { title: Details }) {
           {facts.map(([label, value]) => value && (
             <View key={label} style={styles.fact}>
               <Txt variant="small" tone="muted" style={{ width: 92 }}>{label}</Txt>
-              <Txt variant="small" style={{ flex: 1 }}>{value}</Txt>
+              {named[label]?.length ? <MakerNames makers={named[label]} /> : <Txt variant="small" style={{ flex: 1 }}>{value}</Txt>}
             </View>
           ))}
         </View>
       )}
       {!isMovie && title.seasons.length > 0 && <Episodes title={title} />}
+      <MoreFrom title={title} />
       {title.similar.length > 0 && (
         <>
           <Txt variant="heading">Similar titles</Txt>

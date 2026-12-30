@@ -21,6 +21,7 @@ const questions = [
   ['Someone is bothering me. What can I do?', 'Open the menu on their page to block or report them. They are not told.'],
   ['Why can’t I post this?', 'Slurs and sexual abuse are not allowed in anything other people can see. Change the text and try again.'],
   ['How do I get the app on an iPhone?', 'Open the website in Safari, tap Share, then “Add to Home Screen”.'],
+  ['How are suggestions chosen?', 'From titles you marked as Favorite, Must Watch or Worth It. We look for the same directors, creators and actors, then similar titles. Only you see your suggestions, and anything you have watched is left out.'],
   ['Where does the movie information come from?', 'From TMDB. Where to watch comes from JustWatch. If something is wrong there, it will be wrong here too.'],
 ] as const;
 
