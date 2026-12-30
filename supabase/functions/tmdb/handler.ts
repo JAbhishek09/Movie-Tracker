@@ -16,6 +16,17 @@ export type Summary = {
   releaseDate: string | null;
 };
 export type Person = { id: number; name: string; photoPath: string | null; knownFor: string };
+/** Someone who made a title. A show has creators where a movie has directors. */
+export type Maker = { id: number; name: string; role: 'director' | 'creator' | 'actor' };
+/** A title, and who or what links it to the ones you like. */
+export type Suggestion = Summary & { makers: Maker[] };
+export type MakerRow = { maker: Maker; titles: Summary[] };
+export type ForYou = {
+  because: { type: TitleType; tmdbId: number; titles: Suggestion[] }[];
+  /** People found in more than one of the titles you like, and what else they made. */
+  people: Maker[];
+  more: Suggestion[];
+};
 export type Season = { number: number; name: string; episodeCount: number };
 export type Details = Summary & {
   backdropPath: string | null;
@@ -24,6 +35,8 @@ export type Details = Summary & {
   language: string | null;
   directors: string[];
   cast: string[];
+  /** Directors or creators first, then the cast in billing order. Missing from details saved before suggestions. */
+  makers?: Maker[];
   budget: number | null;
   boxOffice: number | null;
   trailerKey: string | null;
@@ -124,6 +137,8 @@ const BASE = 'https://api.tmdb.org/3';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FRESH_MS = 7 * DAY_MS;
 export const MAX_TITLES = 20;
+export const MAX_SEEDS = 12;
+const ROW = 30;
 const LINKS_FRESH_MS = 14 * DAY_MS;
 
 const GENRE_NAMES: Record<number, string> = {
@@ -183,8 +198,8 @@ type RawDetails = Raw & {
   status?: string;
   original_language?: string;
   spoken_languages?: { iso_639_1: string; english_name: string }[];
-  created_by?: { name: string }[];
-  credits?: { cast?: { name: string }[]; crew?: { name: string; job: string }[] };
+  created_by?: { id: number; name: string }[];
+  credits?: { cast?: { id: number; name: string }[]; crew?: { id: number; name: string; job: string }[] };
   budget?: number;
   revenue?: number;
   videos?: { results?: RawVideo[] };
@@ -193,6 +208,43 @@ type RawDetails = Raw & {
   seasons?: { season_number: number; name: string; episode_count: number }[];
   recommendations?: RawPage<Raw>;
   next_episode_to_air?: { season_number: number; episode_number: number; air_date?: string | null } | null;
+};
+
+type RawCredit = Raw & { job?: string; character?: string; order?: number; episode_count?: number };
+
+// Talk shows, news and reality are full of guests, not performances.
+const NOT_ACTING = [10767, 10763, 10764];
+const AS_THEMSELVES = /\b(self|himself|herself|themselves|uncredited|archive footage)\b/i;
+const MAKER_JOBS = { director: ['Director'], creator: ['Creator', 'Director', 'Executive Producer'] };
+const MIN_VOTES = 20;
+const MIN_SCORE = 5.5;
+
+/** From 0 to about 4. Few votes pull a score towards average, and well-known titles get a small push. */
+function qualityOf(raw: Raw): number {
+  const votes = raw.vote_count ?? 0;
+  const fair = (votes * (raw.vote_average ?? 0) + 150 * 6.5) / (votes + 150);
+  return Math.max(0, fair - 6) + 0.4 * Math.log10(votes + 1);
+}
+
+/** What someone is really known for: no cameos, guest spots, unrated or poorly rated titles. Best first. */
+export function bestCredits(role: Maker['role'], credits: { cast?: RawCredit[]; crew?: RawCredit[] } | undefined): { title: NewTitle; quality: number }[] {
+  const mine = role === 'actor'
+    ? (credits?.cast ?? []).filter((c) => !AS_THEMSELVES.test(c.character ?? '') && !(c.genre_ids ?? []).some((g) => NOT_ACTING.includes(g))
+      && (c.media_type === 'tv' ? (c.episode_count ?? 0) >= 3 : (c.order ?? 0) <= 9))
+    : (credits?.crew ?? []).filter((c) => MAKER_JOBS[role].includes(c.job ?? ''));
+  const good = mine.filter((c) => !c.adult && (c.media_type === 'movie' || c.media_type === 'tv')
+    && (c.vote_count ?? 0) >= MIN_VOTES && (c.vote_average ?? 0) >= MIN_SCORE);
+  // Someone with two jobs on a title is listed twice.
+  return [...new Map(good.map((c) => [`${c.media_type}:${c.id}`, c])).values()]
+    .map((c) => ({ title: toTitle(c, c.media_type as TitleType), quality: qualityOf(c) }))
+    .sort((a, b) => b.quality - a.quality);
+}
+
+const keyOf = (t: { type: TitleType; tmdbId: number }) => `${t.type}:${t.tmdbId}`;
+/** A director says most about a movie, then the leads. Later names count less. */
+const weighMakers = (makers: Maker[]) => {
+  let billing = 0;
+  return makers.map((maker) => ({ maker, weight: maker.role === 'actor' ? Math.max(0.5, 2.5 - 0.6 * billing++) : 3 }));
 };
 
 const yearOf = (date?: string | null) => (date && /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null);
@@ -232,6 +284,14 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
 function countryOf(value: unknown): string {
   if (typeof value !== 'string' || !/^[A-Z]{2}$/.test(value)) throw new ApiError(400, 'bad_request');
   return value;
+}
+
+function makersOf(value: unknown): Maker[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 3) throw new ApiError(400, 'bad_request');
+  return value.map((m: Partial<Maker> | null) => {
+    if (typeof m?.name !== 'string' || m.name.length > 200) throw new ApiError(400, 'bad_request');
+    return { id: whole(m.id, 1, 2_000_000_000), name: m.name, role: oneOf(m.role, ['director', 'creator', 'actor'] as const) };
+  });
 }
 
 export async function handle(body: unknown, deps: Deps): Promise<unknown> {
@@ -291,6 +351,45 @@ export async function handle(body: unknown, deps: Deps): Promise<unknown> {
     return { with_keywords: match.id };
   };
 
+  const loadDetails = async (type: TitleType, tmdbId: number): Promise<Details> => {
+    const cached = await deps.readDetails(type, tmdbId);
+    const age = cached ? (deps.now?.() ?? Date.now()) - Date.parse(cached.at) : Infinity;
+    const complete = cached?.details.makers !== undefined && (type === 'tv' || cached.details.cinemaDate !== undefined);
+    if (cached && complete && age < FRESH_MS) return cached.details;
+    try {
+      const raw = await tmdb<RawDetails>(`/${type}/${tmdbId}`, {
+        append_to_response: type === 'movie' ? 'credits,videos,recommendations,release_dates' : 'credits,videos,recommendations',
+      });
+      if (raw.adult) throw new ApiError(404, 'not_found');
+      const [saved] = await save([toTitle(raw, type)]);
+      if (!saved) throw new ApiError(500, 'server_error');
+      const similar = await save(
+        (raw.recommendations?.results ?? []).filter((r) => !r.adult).slice(0, 12)
+          .map((r) => toTitle(r, r.media_type === 'tv' || r.media_type === 'movie' ? r.media_type : type)),
+      );
+      const details = { ...toDetails(raw, saved, similar), cinemaDate: toCinemaDate(raw.release_dates) };
+      await deps.saveDetails(details);
+      return details;
+    } catch (error) {
+      // Old details are better than none while TMDB is down.
+      if (cached && error instanceof ApiError && error.code === 'source_unavailable') return cached.details;
+      throw error;
+    }
+  };
+
+  /** Null when it could not be loaded, so one missing part does not lose the rest. */
+  const orNull = async <T>(work: Promise<T>): Promise<T | null> => {
+    try {
+      return await work;
+    } catch (error) {
+      if (error instanceof ApiError && (error.code === 'not_found' || error.code === 'source_unavailable')) return null;
+      throw error;
+    }
+  };
+  const creditsOf = (maker: Maker) => orNull(
+    tmdb<{ cast?: RawCredit[]; crew?: RawCredit[] }>(`/person/${maker.id}/combined_credits`).then((raw) => bestCredits(maker.role, raw)),
+  );
+
   switch (input.action) {
     case 'search': {
       const query = typeof input.query === 'string' ? input.query.trim() : '';
@@ -324,6 +423,7 @@ export async function handle(body: unknown, deps: Deps): Promise<unknown> {
 
     case 'in_cinemas':
       return page(await tmdb<RawPage<Raw>>('/movie/now_playing', { region: 'IN' }), 'movie');
+
     case 'browse': {
       const type = oneOf(input.type, ['movie', 'tv'] as const, 'movie');
       const sort = oneOf(input.sort, ['popular', 'rating', 'newest'] as const, 'popular');
@@ -353,29 +453,81 @@ export async function handle(body: unknown, deps: Deps): Promise<unknown> {
     case 'title': {
       const type = oneOf(input.type, ['movie', 'tv'] as const);
       const tmdbId = whole(input.tmdbId, 1, 2_000_000_000);
-      const cached = await deps.readDetails(type, tmdbId);
-      const age = cached ? (deps.now?.() ?? Date.now()) - Date.parse(cached.at) : Infinity;
-      const complete = type === 'tv' || cached?.details.cinemaDate !== undefined;
-      if (cached && complete && age < FRESH_MS) return cached.details;
-      try {
-        const raw = await tmdb<RawDetails>(`/${type}/${tmdbId}`, {
-          append_to_response: type === 'movie' ? 'credits,videos,recommendations,release_dates' : 'credits,videos,recommendations',
-        });
-        if (raw.adult) throw new ApiError(404, 'not_found');
-        const [saved] = await save([toTitle(raw, type)]);
-        if (!saved) throw new ApiError(500, 'server_error');
-        const similar = await save(
-          (raw.recommendations?.results ?? []).filter((r) => !r.adult).slice(0, 12)
-            .map((r) => toTitle(r, r.media_type === 'tv' || r.media_type === 'movie' ? r.media_type : type)),
-        );
-        const details = { ...toDetails(raw, saved, similar), cinemaDate: toCinemaDate(raw.release_dates) };
-        await deps.saveDetails(details);
-        return details;
-      } catch (error) {
-        // Old details are better than none while TMDB is down.
-        if (cached && error instanceof ApiError && error.code === 'source_unavailable') return cached.details;
-        throw error;
+      return loadDetails(type, tmdbId);
+    }
+
+    // Other titles by the people who made one title.
+    case 'more_from': {
+      const makers = makersOf(input.makers);
+      const except = `${oneOf(input.type, ['movie', 'tv'] as const)}:${whole(input.tmdbId, 1, 2_000_000_000)}`;
+      const found = await Promise.all(makers.map(creditsOf));
+      // An error is tried again later. An empty answer would be kept.
+      if (found.every((f) => f === null)) throw new ApiError(502, 'source_unavailable');
+      const rows = found.map((f) => (f ?? []).map((c) => c.title).filter((t) => keyOf(t) !== except).slice(0, ROW));
+      const saved = new Map((await save(rows.flat())).map((t) => [keyOf(t), t]));
+      return makers.map((maker, i): MakerRow => ({
+        maker, titles: (rows[i] ?? []).flatMap((t) => saved.get(keyOf(t)) ?? []),
+      })).filter((row) => row.titles.length > 0);
+    }
+
+    // `seeds` are titles the person likes, best first. The first `spotlight` get a row of their own.
+    case 'for_you': {
+      if (!Array.isArray(input.seeds) || input.seeds.length < 1 || input.seeds.length > MAX_SEEDS) throw new ApiError(400, 'bad_request');
+      const seeds = input.seeds.map((s: Record<string, unknown> | null) => ({
+        type: oneOf(s?.type, ['movie', 'tv'] as const), tmdbId: whole(s?.tmdbId, 1, 2_000_000_000), loved: s?.loved === true,
+      }));
+      const spotlight = whole(input.spotlight, 1, 2, 2);
+      const loaded = await Promise.all(seeds.map(async (seed) => ({ ...seed, details: await orNull(loadDetails(seed.type, seed.tmdbId)) })));
+      const liked = loaded.flatMap((s) => (s.details ? [{ ...s, details: s.details, makers: weighMakers(s.details.makers ?? []) }] : []));
+      if (liked.length === 0) throw new ApiError(502, 'source_unavailable');
+
+      // Who keeps coming back? One person can be a director in one title and an actor in another.
+      const tally = new Map<string, { maker: Maker; weight: number; times: number }>();
+      for (const title of liked) {
+        for (const { maker, weight } of title.makers) {
+          const seen = tally.get(`${maker.role}:${maker.id}`) ?? { maker, weight: 0, times: 0 };
+          tally.set(`${maker.role}:${maker.id}`, { maker, weight: seen.weight + weight * (title.loved ? 1.5 : 1), times: seen.times + 1 });
+        }
       }
+      const regulars = [...tally.values()].filter((t) => t.times > 1).sort((a, b) => b.weight - a.weight).slice(0, 5);
+      const lit = seeds.slice(0, spotlight).flatMap((seed) => liked.find((l) => keyOf(l) === keyOf(seed)) ?? []);
+      const leads = (l: (typeof liked)[number]) => [...l.makers].sort((a, b) => b.weight - a.weight).slice(0, 3);
+      const wanted = new Map([...lit.flatMap(leads), ...regulars].map(({ maker }) => [`${maker.role}:${maker.id}`, maker]));
+      const credits = new Map(await Promise.all([...wanted].map(async ([key, maker]) => [key, (await creditsOf(maker)) ?? []] as const)));
+
+      const known = new Set(seeds.map(keyOf));
+      type Pick = { title: NewTitle; makers: Maker[]; points: number };
+      const gather = (makers: { maker: Maker; weight: number }[], similar: Summary[], genres: string[]): Pick[] => {
+        const picks = new Map<string, Pick>();
+        for (const { maker, weight } of makers) {
+          for (const { title, quality } of credits.get(`${maker.role}:${maker.id}`) ?? []) {
+            const pick = picks.get(keyOf(title)) ?? { title, makers: [], points: quality };
+            picks.set(keyOf(title), { ...pick, makers: [...pick.makers, maker], points: pick.points + weight });
+          }
+        }
+        for (const { id: _, ...title } of similar) {
+          if ((title.score ?? 0) < MIN_SCORE) continue;
+          const pick = picks.get(keyOf(title)) ?? { title, makers: [], points: Math.max(0, (title.score ?? 0) - 6) };
+          picks.set(keyOf(title), { ...pick, points: pick.points + 2.5 });
+        }
+        const shared = (title: NewTitle) => (genres.length ? title.genres.filter((g) => genres.includes(g)).length / genres.length : 0);
+        return [...picks.values()].filter((p) => !known.has(keyOf(p.title)))
+          .map((p) => ({ ...p, points: p.points + 1.5 * shared(p.title) })).sort((a, b) => b.points - a.points);
+      };
+
+      const because = lit.map((l) => ({ type: l.type, tmdbId: l.tmdbId, picks: gather(leads(l), l.details.similar, l.details.genres).slice(0, ROW) }));
+      const top = regulars[0]?.weight ?? 1;
+      const more = gather(regulars.map((r) => ({ maker: r.maker, weight: (3 * r.weight) / top })), [], []).slice(0, ROW);
+      const saved = new Map((await save([...because.flatMap((b) => b.picks), ...more].map((p) => p.title))).map((t) => [keyOf(t), t]));
+      const finish = (picks: Pick[]) => picks.flatMap((p): Suggestion[] => {
+        const title = saved.get(keyOf(p.title));
+        return title ? [{ ...title, makers: p.makers }] : [];
+      });
+      const answer: ForYou = {
+        because: because.map(({ picks, ...seed }) => ({ ...seed, titles: finish(picks) })),
+        people: regulars.map((r) => r.maker), more: finish(more),
+      };
+      return answer;
     }
 
     case 'season': {
@@ -515,6 +667,12 @@ function toDetails(raw: RawDetails, saved: Summary, similar: Summary[]): Details
       ? (raw.credits?.crew ?? []).filter((c) => c.job === 'Director').map((c) => c.name)
       : (raw.created_by ?? []).map((c) => c.name),
     cast: (raw.credits?.cast ?? []).slice(0, 5).map((c) => c.name),
+    makers: [
+      ...(isMovie
+        ? (raw.credits?.crew ?? []).filter((c) => c.job === 'Director').map((c): Maker => ({ id: c.id, name: c.name, role: 'director' }))
+        : (raw.created_by ?? []).map((c): Maker => ({ id: c.id, name: c.name, role: 'creator' }))),
+      ...(raw.credits?.cast ?? []).slice(0, 5).map((c): Maker => ({ id: c.id, name: c.name, role: 'actor' })),
+    ],
     budget: raw.budget || null,
     boxOffice: raw.revenue || null,
     trailerKey: (videos.find((v) => v.official) ?? videos[0])?.key ?? null,

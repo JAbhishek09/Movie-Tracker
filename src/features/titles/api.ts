@@ -4,9 +4,9 @@ import { queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { AppError, type Problem } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 
-import type { Availability, Details, DirectLink, Episode, Offer, OfferKind, Page, Person, Season, Service, Summary, TitleType } from '../../../supabase/functions/tmdb/handler';
+import type { Availability, Details, DirectLink, Episode, ForYou, Maker, MakerRow, Offer, OfferKind, Page, Person, Season, Service, Suggestion, Summary, TitleType } from '../../../supabase/functions/tmdb/handler';
 
-export type { Availability, Details, DirectLink, Episode, Offer, OfferKind, Page, Person, Season, Service, Summary, TitleType };
+export type { Availability, Details, DirectLink, Episode, ForYou, Maker, MakerRow, Offer, OfferKind, Page, Person, Season, Service, Suggestion, Summary, TitleType };
 export type SearchTab = 'all' | 'movie' | 'tv' | 'person';
 export type Sort = 'popular' | 'rating' | 'newest';
 export type Filters = { year?: number; language?: string; minScore?: number };

@@ -10,6 +10,7 @@ import { WatchingRow } from '@/components/library-rows';
 import { RecommendationCard } from '@/components/recommendations';
 import { Header, Screen } from '@/components/screen';
 import { ErrorState, Loading } from '@/components/state-view';
+import { ForYou } from '@/components/suggestions';
 import { Txt } from '@/components/text';
 import { TitleShelf } from '@/components/title-grid';
 import { useSession } from '@/features/auth/session';
@@ -82,6 +83,7 @@ export default function Home() {
               {watching.slice(0, 3).map((item) => <WatchingRow key={item.id} item={item} today={day} />)}
             </>
           )}
+          <ForYou />
           {watchlist.length > 0 && (
             <>
               <Heading title="Your watchlist" all="See all watchlist" onAll={() => router.push('/my-movies?tab=watchlist')} />

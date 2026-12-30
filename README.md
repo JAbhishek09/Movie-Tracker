@@ -2,7 +2,7 @@
 
 A private app for tracking movies and TV and recommending them to friends.
 
-Status: M1 to M4 are live at https://kyadekhu.expo.app (friends-only test). M5 (reports, settings, data download, account deletion and store preparation) is live too. M6A (booking buttons and movie nights) is built. Next are Google Play's closed test and M6B: upcoming calendar, stats, year recap and Letterboxd import.
+Status: M1 to M4 are live at https://kyadekhu.expo.app (friends-only test). M5 (reports, settings, data download, account deletion and store preparation) is live too. M6A (booking buttons and movie nights) is live. Suggestions by actor and director are built. Next are Google Play's closed test and M6B: upcoming calendar, stats, year recap and Letterboxd import.
 
 **Start here: [docs/SETUP.md](docs/SETUP.md)**
 

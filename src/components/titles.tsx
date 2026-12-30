@@ -47,16 +47,17 @@ export function Score({ value }: { value: number | null }) {
 const linkTo = (title: Summary) =>
   ({ pathname: '/title/[type]/[id]', params: { type: title.type, id: String(title.tmdbId) } }) as const;
 
-export function TitleCard({ title, width }: { title: Summary; width: number | '100%' }) {
+export function TitleCard({ title, width, detail }: { title: Summary; width: number | '100%'; detail?: string }) {
   return (
     <Link href={linkTo(title)} asChild>
-      <Pressable accessibilityRole="link" accessibilityLabel={joinFacts([title.name, title.year])} style={{ width, gap: 6 }}>
+      <Pressable accessibilityRole="link" accessibilityLabel={joinFacts([title.name, title.year, detail ?? null])} style={{ width, gap: 6 }}>
         <Poster path={title.posterPath} name={title.name} width="100%" />
         <Txt variant="label" numberOfLines={1}>{title.name}</Txt>
         <View style={styles.line}>
           <Txt variant="small" tone="muted">{title.year ?? 'Date unknown'}</Txt>
           <Score value={title.score} />
         </View>
+        {detail && <Txt variant="small" tone="muted" numberOfLines={2}>{detail}</Txt>}
       </Pressable>
     </Link>
   );

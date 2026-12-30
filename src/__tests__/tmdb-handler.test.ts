@@ -1,4 +1,4 @@
-import { ApiError, type Deps, type Details, handle } from '../../supabase/functions/tmdb/handler';
+import { ApiError, type Deps, type Details, type ForYou, handle, type Maker, type MakerRow } from '../../supabase/functions/tmdb/handler';
 
 const NOW = Date.parse('2026-12-27T00:00:00Z');
 const movie = {
@@ -8,7 +8,7 @@ const movie = {
 const fullMovie = {
   ...movie, genre_ids: undefined, genres: [{ id: 28, name: 'Action' }], runtime: 148, original_language: 'en',
   spoken_languages: [{ iso_639_1: 'en', english_name: 'English' }], budget: 160000000, revenue: 0,
-  credits: { cast: [{ name: 'Leonardo DiCaprio' }], crew: [{ name: 'Christopher Nolan', job: 'Director' }, { name: 'X', job: 'Editor' }] },
+  credits: { cast: [{ id: 6193, name: 'Leonardo DiCaprio' }], crew: [{ id: 525, name: 'Christopher Nolan', job: 'Director' }, { id: 9, name: 'X', job: 'Editor' }] },
   videos: { results: [{ site: 'YouTube', type: 'Teaser', key: 'no' }, { site: 'YouTube', type: 'Trailer', key: 'yes', official: true }] },
   recommendations: { results: [{ ...movie, id: 2, title: 'Other' }, { ...movie, id: 3, adult: true }] },
 };
@@ -98,7 +98,7 @@ describe('movie data function', () => {
   });
 
   it('uses fresh saved details, and old ones only while TMDB is down', async () => {
-    const details = { name: 'Saved', cinemaDate: null } as Details;
+    const details = { name: 'Saved', cinemaDate: null, makers: [] as Maker[] } as Details;
     const day = 86_400_000;
     const saved = (ageDays: number) => async () => ({ details, at: new Date(NOW - ageDays * day).toISOString() });
     const request = { action: 'title', type: 'movie', tmdbId: 27205 };
@@ -243,7 +243,7 @@ describe('movie data function', () => {
     expect(urls[0]?.searchParams.get('append_to_response')).toContain('release_dates');
     const none = setup({ '/movie/27205': fullMovie });
     expect(await handle({ action: 'title', type: 'movie', tmdbId: 27205 }, none.deps)).toMatchObject({ cinemaDate: null });
-    const kept = setup({}, { readDetails: async () => ({ details: { ...old, cinemaDate: null }, at: new Date(NOW - 1000).toISOString() }) });
+    const kept = setup({}, { readDetails: async () => ({ details: { ...old, cinemaDate: null, makers: [] }, at: new Date(NOW - 1000).toISOString() }) });
     await handle({ action: 'title', type: 'movie', tmdbId: 27205 }, kept.deps);
     expect(kept.urls).toHaveLength(0);
   });
@@ -252,5 +252,55 @@ describe('movie data function', () => {
     const { deps, urls } = setup({ '/movie/now_playing': { results: [{ ...movie, media_type: undefined }], page: 1, total_pages: 1 } });
     expect(await handle({ action: 'in_cinemas' }, deps)).toMatchObject({ items: [{ tmdbId: 27205, type: 'movie' }] });
     expect(urls[0]?.searchParams.get('region')).toBe('IN');
+  });
+
+  const credit = (id: number, over = {}) => ({ id, title: `M${id}`, media_type: 'movie', release_date: '2014-01-01', vote_average: 8, vote_count: 5000, genre_ids: [28], order: 0, ...over });
+  const nolan: Maker = { id: 525, name: 'Christopher Nolan', role: 'director' };
+  const leo: Maker = { id: 6193, name: 'Leonardo DiCaprio', role: 'actor' };
+
+  it('keeps who made a title, director first', async () => {
+    const { deps } = setup({ '/movie/27205': fullMovie });
+    expect(await handle({ action: 'title', type: 'movie', tmdbId: 27205 }, deps)).toMatchObject({ makers: [nolan, leo] });
+    const show = setup({ '/tv/1': { id: 1, name: 'Show', created_by: [{ id: 7, name: 'Maker' }], credits: { cast: [{ id: 8, name: 'Star' }] } } });
+    expect(await handle({ action: 'title', type: 'tv', tmdbId: 1 }, show.deps)).toMatchObject({ makers: [{ id: 7, role: 'creator' }, { id: 8, role: 'actor' }] });
+  });
+
+  it('finds more by the same people, without cameos, guest spots or poor titles', async () => {
+    const { deps } = setup({
+      '/person/525/combined_credits': { crew: [credit(27205, { job: 'Director' }), credit(1, { job: 'Director' }), credit(1, { job: 'Director' }), credit(2, { job: 'Producer' })] },
+      '/person/6193/combined_credits': { cast: [
+        credit(10, { vote_average: 6.5 }), credit(11, { vote_average: 8.5 }), credit(12, { order: 30 }), credit(13, { character: 'Self' }), credit(14, { vote_count: 3 }), credit(15, { vote_average: 4 }),
+        credit(16, { adult: true }), credit(17, { media_type: 'tv', name: 'Guest', episode_count: 1 }), credit(18, { media_type: 'tv', name: 'Lead', episode_count: 20 }), credit(19, { media_type: 'tv', genre_ids: [10767], episode_count: 9 }),
+      ] },
+    });
+    const rows = (await handle({ action: 'more_from', type: 'movie', tmdbId: 27205, makers: [nolan, leo] }, deps)) as MakerRow[];
+    expect(rows.map((r) => r.titles.map((t) => t.tmdbId))).toEqual([[1], [11, 18, 10]]);
+    expect(await code(handle({ action: 'more_from', type: 'movie', tmdbId: 1, makers: [nolan] }, setup({}).deps))).toBe('source_unavailable');
+    for (const makers of [[], undefined, [nolan, nolan, nolan, nolan], [{ ...nolan, id: '5/x' }], [{ ...nolan, role: 'boss' }], [null]]) {
+      expect(await code(handle({ action: 'more_from', type: 'movie', tmdbId: 1, makers }, deps))).toBe('bad_request');
+    }
+  });
+
+  it('suggests from what someone likes, best match first, and says why', async () => {
+    const full = (id: number, similar: unknown[] = []) => ({ ...fullMovie, id, title: `Liked ${id}`, recommendations: { results: similar } });
+    const answers = {
+      '/movie/100': full(100, [credit(3), credit(4, { vote_average: 3 })]), '/movie/101': full(101),
+      '/person/525/combined_credits': { crew: [credit(1, { job: 'Director' }), credit(2, { job: 'Director' }), credit(101, { job: 'Director' })] },
+      '/person/6193/combined_credits': { cast: [credit(2), credit(5)] },
+    };
+    const seeds = [{ type: 'movie', tmdbId: 100, loved: true }, { type: 'movie', tmdbId: 101, loved: false }, { type: 'movie', tmdbId: 404 }];
+    const { deps } = setup(answers);
+    const found = (await handle({ action: 'for_you', seeds, spotlight: 1 }, deps)) as ForYou;
+    expect(found.because).toHaveLength(1);
+    // Both people, then the director alone, then the similar and the actor's. Never one of the seeds, or a poor one.
+    expect(found.because[0]?.titles[0]).toMatchObject({ tmdbId: 2, makers: [nolan, leo] });
+    expect(found.because[0]?.titles.map((t) => t.tmdbId).sort()).toEqual([1, 2, 3, 5]);
+    expect(found.because[0]?.titles.find((t) => t.tmdbId === 3)?.makers).toEqual([]);
+    expect(found.people).toEqual([nolan, leo]);
+    expect(found.more.map((t) => t.tmdbId)).toEqual([2, 1, 5]);
+    const one = (await handle({ action: 'for_you', seeds: seeds.slice(0, 1) }, setup(answers).deps)) as ForYou;
+    expect(one).toMatchObject({ people: [], more: [] });
+    expect(await code(handle({ action: 'for_you', seeds: seeds.slice(2) }, setup(answers).deps))).toBe('source_unavailable');
+    for (const bad of [[], undefined, [null], Array(13).fill(seeds[0]), [{ type: 'person', tmdbId: 1 }]]) expect(await code(handle({ action: 'for_you', seeds: bad }, deps))).toBe('bad_request');
   });
 });
