@@ -31,6 +31,8 @@ export type Details = Summary & {
   seasons: Season[];
   /** The next episode that has a date. Missing from details saved before M2B. */
   nextEpisode?: { season: number; number: number; airDate: string } | null;
+  /** Latest day it came to Indian cinemas. Null if unknown, missing from details saved before M6. */
+  cinemaDate?: string | null;
   similar: Summary[];
 };
 export type Episode = {
@@ -80,6 +82,15 @@ export function toLinks(raw: RawLink[] | undefined): DirectLink[] {
     if (!found.some((l) => l.service === service && l.kind === kind && l.channel === channel)) found.push({ service, kind, channel, url: href });
   }
   return found;
+}
+
+type RawReleases = { results?: { iso_3166_1: string; release_dates?: { type: number; release_date: string }[] }[] };
+// TMDB's codes for a limited and a normal cinema release.
+const IN_CINEMAS = [2, 3];
+export function toCinemaDate(raw: RawReleases | undefined): string | null {
+  const days = (raw?.results?.find((r) => r.iso_3166_1 === 'IN')?.release_dates ?? [])
+    .filter((d) => IN_CINEMAS.includes(d.type) && /^\d{4}-\d{2}-\d{2}/.test(d.release_date)).map((d) => d.release_date.slice(0, 10)).sort();
+  return days.at(-1) ?? null;
 }
 
 export type Deps = {
@@ -177,6 +188,7 @@ type RawDetails = Raw & {
   budget?: number;
   revenue?: number;
   videos?: { results?: RawVideo[] };
+  release_dates?: RawReleases;
   number_of_episodes?: number;
   seasons?: { season_number: number; name: string; episode_count: number }[];
   recommendations?: RawPage<Raw>;
@@ -310,6 +322,8 @@ export async function handle(body: unknown, deps: Deps): Promise<unknown> {
     case 'trending':
       return page(await tmdb<RawPage<Raw>>('/trending/all/week'));
 
+    case 'in_cinemas':
+      return page(await tmdb<RawPage<Raw>>('/movie/now_playing', { region: 'IN' }), 'movie');
     case 'browse': {
       const type = oneOf(input.type, ['movie', 'tv'] as const, 'movie');
       const sort = oneOf(input.sort, ['popular', 'rating', 'newest'] as const, 'popular');
@@ -341,10 +355,11 @@ export async function handle(body: unknown, deps: Deps): Promise<unknown> {
       const tmdbId = whole(input.tmdbId, 1, 2_000_000_000);
       const cached = await deps.readDetails(type, tmdbId);
       const age = cached ? (deps.now?.() ?? Date.now()) - Date.parse(cached.at) : Infinity;
-      if (cached && age < FRESH_MS) return cached.details;
+      const complete = type === 'tv' || cached?.details.cinemaDate !== undefined;
+      if (cached && complete && age < FRESH_MS) return cached.details;
       try {
         const raw = await tmdb<RawDetails>(`/${type}/${tmdbId}`, {
-          append_to_response: 'credits,videos,recommendations',
+          append_to_response: type === 'movie' ? 'credits,videos,recommendations,release_dates' : 'credits,videos,recommendations',
         });
         if (raw.adult) throw new ApiError(404, 'not_found');
         const [saved] = await save([toTitle(raw, type)]);
@@ -353,7 +368,7 @@ export async function handle(body: unknown, deps: Deps): Promise<unknown> {
           (raw.recommendations?.results ?? []).filter((r) => !r.adult).slice(0, 12)
             .map((r) => toTitle(r, r.media_type === 'tv' || r.media_type === 'movie' ? r.media_type : type)),
         );
-        const details = toDetails(raw, saved, similar);
+        const details = { ...toDetails(raw, saved, similar), cinemaDate: toCinemaDate(raw.release_dates) };
         await deps.saveDetails(details);
         return details;
       } catch (error) {

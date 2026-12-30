@@ -2,7 +2,7 @@
 
 A private app for tracking movies and TV and recommending them to friends.
 
-Status: M1 to M4 are live at https://kyadekhu.expo.app (friends-only test). M5 (reports, settings, data download, account deletion and store preparation) is built. Next is Google Play's closed test, then M6: upcoming calendar, stats, year recap and Letterboxd import.
+Status: M1 to M4 are live at https://kyadekhu.expo.app (friends-only test). M5 (reports, settings, data download, account deletion and store preparation) is live too. M6A (booking buttons and movie nights) is built. Next are Google Play's closed test and M6B: upcoming calendar, stats, year recap and Letterboxd import.
 
 **Start here: [docs/SETUP.md](docs/SETUP.md)**
 
@@ -20,6 +20,7 @@ Status: M1 to M4 are live at https://kyadekhu.expo.app (friends-only test). M5 (
 - [M3 plan](docs/M3-PLAN.md)
 - [M4 plan](docs/M4-PLAN.md)
 - [M5 plan](docs/M5-PLAN.md)
+- [M6A plan](docs/M6A-PLAN.md)
 - [Google Play guide](docs/STORE.md)
 
 `supabase/tests` holds the database access tests. On an empty Postgres database, run `stub_supabase.sql`, then the migration, then `access_rules.sql`. Never run `stub_supabase.sql` on a real Supabase project.

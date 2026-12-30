@@ -7,7 +7,7 @@ import type { Person } from '@/features/social/types';
 import { queryClient } from '@/lib/query';
 import { call } from '@/lib/supabase';
 
-export type ReportKind = 'person' | 'review' | 'comment' | 'recommendation' | 'list' | 'group' | 'group_post';
+export type ReportKind = 'person' | 'review' | 'comment' | 'recommendation' | 'list' | 'group' | 'group_post' | 'plan_option';
 export type ReportReason = 'spam' | 'harassment' | 'inappropriate' | 'fake' | 'other';
 export type Decision = 'nothing' | 'remove' | 'suspend';
 export type FeedbackKind = 'problem' | 'idea' | 'other';
@@ -33,7 +33,7 @@ export const reportReasons: { value: ReportReason; label: string; detail: string
 ];
 export const reasonLabel = (value: ReportReason) => reportReasons.find((r) => r.value === value)?.label ?? value;
 export const kindLabel: Record<ReportKind, string> = {
-  person: 'Profile', review: 'Review', comment: 'Comment', recommendation: 'Recommendation', list: 'List', group: 'Group', group_post: 'Group recommendation',
+  person: 'Profile', review: 'Review', comment: 'Comment', recommendation: 'Recommendation', list: 'List', group: 'Group', group_post: 'Group recommendation', plan_option: 'Movie night show',
 };
 
 export async function sendReport(target: Target, reason: ReportReason, details: string) {

@@ -15,7 +15,7 @@ import { colors, radius, space } from '@/theme';
 
 function openNotice({ kind, actor, title, recommendationId, author, group }: Notice) {
   if (kind === 'group_invite') router.push('/groups');
-  else if (group) router.push({ pathname: '/group/[id]', params: { id: String(group.id), tab: kind === 'group_titles' ? 'watchlist' : kind === 'group_recommended' ? 'activity' : 'overview' } });
+  else if (group) router.push({ pathname: '/group/[id]', params: { id: String(group.id), tab: kind.startsWith('group_plan') ? 'plans' : kind === 'group_titles' ? 'watchlist' : kind === 'group_recommended' ? 'activity' : 'overview' } });
   else if (author && title) openReview(author, title.id);
   else if (kind === 'friend_request') router.push('/friends');
   else if (kind === 'recommendation' && recommendationId) router.push({ pathname: '/recommendation/[id]', params: { id: String(recommendationId) } });

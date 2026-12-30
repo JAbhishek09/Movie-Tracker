@@ -15,6 +15,8 @@ export type MyData = {
   comments: (Titled & { reviewBy: string; comment: string; at: string })[];
   likes: (Titled & { reviewBy: string; at: string })[];
   groups: { name: string; role: string; joinedAt: string; titlesAdded: (Titled & { addedAt: string })[]; recommendations: (Titled & { note: string; reasons: string[]; at: string })[] }[];
+  /** Missing until the database has movie nights. */
+  plans?: (Titled & { group: string; startedByMe: boolean; bookedByMe: boolean; going: boolean | null; showsAdded: { cinema: string; startsAt: string; price: number | null; link: string | null; note: string }[]; votedFor: string[] })[];
   reports: { kind: string; reason: string; details: string; status: string; at: string }[];
   feedback: { kind: string; body: string; at: string }[];
 };
@@ -53,6 +55,10 @@ export function toCsv(data: MyData) {
       { section: 'group', list_or_group: g.name, date: g.joinedAt, details: g.role },
       ...g.titlesAdded.map((t): Row => ({ section: 'group title', ...about(t), date: t.addedAt, list_or_group: g.name })),
       ...g.recommendations.map((r): Row => ({ section: 'group recommendation', ...about(r), date: r.at, text: r.note, list_or_group: g.name })),
+    ]),
+    ...(data.plans ?? []).flatMap((p): Row[] => [
+      { section: 'movie night', ...about(p), list_or_group: p.group, text: p.votedFor.join('; '), details: p.going === null ? '' : p.going ? 'going' : 'not going' },
+      ...p.showsAdded.map((o): Row => ({ section: 'movie night show', ...about(p), date: o.startsAt, list_or_group: p.group, text: o.note, details: [o.cinema, o.price === null ? '' : `₹${o.price}`, o.link].filter(Boolean).join(', ') })),
     ]),
     ...data.reports.map((r): Row => ({ section: 'report', date: r.at, text: r.details, details: `${r.kind}, ${r.reason}, ${r.status}` })),
     ...data.feedback.map((f): Row => ({ section: 'feedback', date: f.at, text: f.body, details: f.kind })),

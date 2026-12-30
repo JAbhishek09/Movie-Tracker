@@ -10,6 +10,9 @@ import { Txt } from '@/components/text';
 import { signOutOthers, useHasPassword, useStatus } from '@/features/account/api';
 import { logOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/session';
+import { useCity } from '@/features/cinema/api';
+import { cityLabel } from '@/features/cinema/cities';
+import { CitySheet } from '@/features/cinema/city-sheet';
 import { APP_NAME } from '@/lib/app';
 import { env } from '@/lib/env';
 import { useToast } from '@/lib/toast';
@@ -22,6 +25,8 @@ export default function Settings() {
   const status = useStatus();
   const hasPassword = useHasPassword();
   const toast = useToast();
+  const city = useCity().data;
+  const [picking, setPicking] = useState(false);
   const [asking, setAsking] = useState<'out' | 'others' | null>(null);
   return (
     <Screen layout="text" header={<Header onBack={goBack} title="Settings" />}>
@@ -52,6 +57,7 @@ export default function Settings() {
       <Section title="App">
         <NavRow icon="bell-outline" label="Notifications" onPress={to('/settings/notifications')} />
         <NavRow icon="television-play" label="My services" onPress={to('/services')} />
+        <NavRow icon="map-marker-outline" label="My city" detail={cityLabel(city ?? null) ?? 'For booking tickets'} onPress={() => setPicking(true)} />
       </Section>
       <Section title="Your data">
         <NavRow icon="download-outline" label="Download my data" onPress={to('/settings/download')} />
@@ -65,6 +71,7 @@ export default function Settings() {
         <NavRow icon="information-outline" label={`About ${APP_NAME}`} onPress={to('/about')} />
       </Section>
       <Section><NavRow icon="logout" label="Log Out" onPress={() => setAsking('out')} /></Section>
+      {picking && <CitySheet onClose={() => setPicking(false)} />}
       {asking === 'out' && (
         <ConfirmSheet title="Log out of this device?" action="Log Out" onClose={() => setAsking(null)} onConfirm={logOut}>Your data stays safe in your account.</ConfirmSheet>
       )}

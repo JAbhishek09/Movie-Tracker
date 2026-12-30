@@ -7,6 +7,8 @@ import { Txt } from './text';
 
 type Props = {
   label: string;
+  /** Says which one, when the same button repeats in a list. */
+  about?: string;
   onPress: () => void;
   kind?: 'primary' | 'outline' | 'white' | 'link';
   icon?: IconName;
@@ -14,13 +16,13 @@ type Props = {
   busy?: boolean;
 };
 
-export function Button({ label, onPress, kind = 'primary', icon, disabled, busy }: Props) {
+export function Button({ label, about, onPress, kind = 'primary', icon, disabled, busy }: Props) {
   const off = disabled || busy;
   const color = kind === 'white' ? '#16181C' : kind === 'link' ? colors.accentText : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={about ? `${label}, ${about}` : label}
       aria-disabled={Boolean(off)}
       aria-busy={Boolean(busy)}
       disabled={off}

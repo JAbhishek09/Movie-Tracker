@@ -98,7 +98,7 @@ describe('movie data function', () => {
   });
 
   it('uses fresh saved details, and old ones only while TMDB is down', async () => {
-    const details = { name: 'Saved' } as Details;
+    const details = { name: 'Saved', cinemaDate: null } as Details;
     const day = 86_400_000;
     const saved = (ageDays: number) => async () => ({ details, at: new Date(NOW - ageDays * day).toISOString() });
     const request = { action: 'title', type: 'movie', tmdbId: 27205 };
@@ -230,5 +230,27 @@ describe('movie data function', () => {
     expect(await run({ fetch: (async () => ({ ok: false, status: 404 })) as unknown as typeof fetch })).toEqual({ answer: [], asked: 1, saves: [[]] });
     const { deps } = setup({});
     expect(await code(handle({ action: 'links', country: 'IN', titleId: 9 }, deps))).toBe('not_found');
+  });
+
+  it('keeps the latest Indian cinema date, and asks again for details saved without one', async () => {
+    const releases = { results: [
+      { iso_3166_1: 'US', release_dates: [{ type: 3, release_date: '2027-01-01T00:00:00.000Z' }] },
+      { iso_3166_1: 'IN', release_dates: [{ type: 1, release_date: '2026-12-30T00:00:00.000Z' }, { type: 3, release_date: '2010-07-16T00:00:00.000Z' }, { type: 3, release_date: '2026-12-18T00:00:00.000Z' }, { type: 4, release_date: '2027-02-01T00:00:00.000Z' }] },
+    ] };
+    const old = { id: 1, type: 'movie' } as unknown as Details;
+    const { deps, urls } = setup({ '/movie/27205': { ...fullMovie, release_dates: releases } }, { readDetails: async () => ({ details: old, at: new Date(NOW - 1000).toISOString() }) });
+    expect(await handle({ action: 'title', type: 'movie', tmdbId: 27205 }, deps)).toMatchObject({ cinemaDate: '2026-12-18' });
+    expect(urls[0]?.searchParams.get('append_to_response')).toContain('release_dates');
+    const none = setup({ '/movie/27205': fullMovie });
+    expect(await handle({ action: 'title', type: 'movie', tmdbId: 27205 }, none.deps)).toMatchObject({ cinemaDate: null });
+    const kept = setup({}, { readDetails: async () => ({ details: { ...old, cinemaDate: null }, at: new Date(NOW - 1000).toISOString() }) });
+    await handle({ action: 'title', type: 'movie', tmdbId: 27205 }, kept.deps);
+    expect(kept.urls).toHaveLength(0);
+  });
+
+  it('lists what is in Indian cinemas', async () => {
+    const { deps, urls } = setup({ '/movie/now_playing': { results: [{ ...movie, media_type: undefined }], page: 1, total_pages: 1 } });
+    expect(await handle({ action: 'in_cinemas' }, deps)).toMatchObject({ items: [{ tmdbId: 27205, type: 'movie' }] });
+    expect(urls[0]?.searchParams.get('region')).toBe('IN');
   });
 });
