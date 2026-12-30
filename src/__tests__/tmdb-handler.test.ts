@@ -303,4 +303,21 @@ describe('movie data function', () => {
     expect(await code(handle({ action: 'for_you', seeds: seeds.slice(2) }, setup(answers).deps))).toBe('source_unavailable');
     for (const bad of [[], undefined, [null], Array(13).fill(seeds[0]), [{ type: 'person', tmdbId: 1 }]]) expect(await code(handle({ action: 'for_you', seeds: bad }, deps))).toBe('bad_request');
   });
+
+  it('finds web series that feel like a movie, in its language first', async () => {
+    const show = (id: number, over = {}) => ({ id, name: `S${id}`, first_air_date: '2020-01-01', vote_average: 8, vote_count: 90, genre_ids: [80], ...over });
+    const urls: URL[] = [];
+    const { deps } = setup({}, { fetch: (async (url: URL) => {
+      urls.push(url);
+      const body = url.pathname.endsWith('/movie/7') ? { id: 7, title: 'King', original_language: 'hi', genres: [{ id: 28, name: 'Action' }, { id: 53, name: 'Thriller' }] }
+        : { results: url.searchParams.get('with_original_language') === 'hi' ? [show(1), show(2, { genre_ids: [10759, 80] }), show(3, { vote_average: 3 })] : [show(4, { genre_ids: [10759, 80] })] };
+      return { ok: true, status: 200, json: async () => body };
+    }) as unknown as typeof fetch });
+    const found = (await handle({ action: 'across', type: 'movie', tmdbId: 7 }, deps)) as { tmdbId: number; type: string }[];
+    expect(found.map((t) => t.tmdbId)).toEqual([2, 1, 4]);
+    expect(found[0]?.type).toBe('tv');
+    expect(urls[1]?.pathname).toBe('/3/discover/tv');
+    expect(urls[1]?.searchParams.get('with_genres')).toBe('10759|80');
+    expect(await handle({ action: 'across', type: 'movie', tmdbId: 1 }, setup({ '/movie/1': { id: 1, title: 'X' } }).deps)).toEqual([]);
+  });
 });

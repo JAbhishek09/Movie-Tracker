@@ -1,5 +1,5 @@
 import type { LibraryItem } from '@/features/library/types';
-import { leadsOf, pickSeeds, reasonOf, rowsOf } from '@/features/suggestions/pick';
+import { bestMatch, blend, byKind, leadsOf, pickSeeds, reasonOf, rowsOf } from '@/features/suggestions/pick';
 import type { Maker, Suggestion } from '@/features/titles/api';
 
 const item = (id: number, over: Partial<LibraryItem> = {}) => ({
@@ -43,4 +43,29 @@ test('reasons and leads name the right people', () => {
   const actorDirector: Maker = { id: 1, name: 'Nolan', role: 'actor' };
   expect(leadsOf([nolan, actorDirector, leo])).toEqual([nolan, leo]);
   expect(leadsOf(undefined)).toEqual([]);
+});
+
+test('search finds the title someone means', () => {
+  const list = (...names: string[]) => names.map((name, id) => ({ id, name }) as unknown as Suggestion);
+  const found = (query: string, ...names: string[]) => bestMatch(query, list(...names))?.name;
+  expect(found('king', 'Tulsa King', 'King', 'Frisco King', 'KING')).toBe('King');
+  expect(found('Avengers ', 'Avengers: Doomsday', 'The Avengers')).toBe('The Avengers');
+  expect(found('amelie', 'Amélie')).toBe('Amélie');
+  expect(found('spiderman', 'Spider-Man')).toBeUndefined();
+  expect(found('spider man', 'Spider-Man')).toBe('Spider-Man');
+  expect(found('किंग', 'राजा', 'किंग')).toBe('किंग');
+  expect(found('incep', 'Inception', 'Other')).toBe('Inception');
+  expect(found('in', 'Inception')).toBeUndefined();
+  expect(found('shah rukh khan', 'Living with a Star')).toBeUndefined();
+  expect(found('the', 'The Boys')).toBeUndefined();
+  expect(found('!!', 'X')).toBeUndefined();
+});
+
+test('best matches mix star, director and similar, with shared ones first, and kinds stay apart', () => {
+  const s = (id: number, type = 'movie') => ({ id, type }) as unknown as Suggestion;
+  const best = blend([{ maker: nolan, titles: [s(1), s(2)] }, { maker: leo, titles: [s(3), s(2), s(4, 'tv')] }], [s(5), s(1), s(6, 'tv')]);
+  expect(ids(best)).toEqual([2, 3, 1, 5, 4, 6]);
+  expect(best.map((t) => reasonOf(t.makers))).toEqual(['Nolan and Leo', 'With Leo', 'By Nolan', 'Similar title', 'With Leo', 'Similar title']);
+  expect(byKind(best, 'tv').map((g) => [g.type, ids(g.titles)])).toEqual([['tv', [4, 6]], ['movie', [2, 3, 1, 5]]]);
+  expect(blend([], [])).toEqual([]);
 });

@@ -13,10 +13,9 @@ import { AppPersonRow, PeopleCard } from '@/components/person-rows';
 import { FriendReview, MyReviewActivity } from '@/components/reviews';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Empty, ErrorState, Loading } from '@/components/state-view';
-import { MakerNames, MoreFrom } from '@/components/suggestions';
+import { MakerNames, MoreLike } from '@/components/suggestions';
 import { Txt } from '@/components/text';
 import { MyRecord, TitleActions } from '@/components/title-actions';
-import { TitleShelf } from '@/components/title-grid';
 import { imageUrl, Poster, Score } from '@/components/titles';
 import { WhereToWatch } from '@/components/where-to-watch';
 import { useSession } from '@/features/auth/session';
@@ -123,6 +122,7 @@ function Body({ title }: { title: Details }) {
         </View>
       </View>
       {!wide && intro}
+      {isMovie && <MoreLike title={title} />}
       {senders.length > 0 && (
         <>
           <Txt variant="heading">Recommended to you by</Txt>
@@ -150,13 +150,7 @@ function Body({ title }: { title: Details }) {
         </View>
       )}
       {!isMovie && title.seasons.length > 0 && <Episodes title={title} />}
-      <MoreFrom title={title} />
-      {title.similar.length > 0 && (
-        <>
-          <Txt variant="heading">Similar titles</Txt>
-          <TitleShelf titles={title.similar} cardWidth={112} />
-        </>
-      )}
+      {!isMovie && <MoreLike title={title} />}
     </>
   );
 }
