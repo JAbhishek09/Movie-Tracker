@@ -41,7 +41,7 @@ function Loaded({ page }: { page: GroupPage }) {
   return (
     <Screen layout="text" header={<Header onBack={goBack} title="Member" subtitle={group.name} />}>
       <View style={styles.top}>
-        <Avatar path={person.photo_path} size={88} />
+        <Avatar name={person.name} path={person.photo_path} size={88} />
         <Txt variant="title" center>{person.name}</Txt>
         <Txt variant="small" tone="muted">{joinFacts([role === 'owner' ? 'Owner' : 'Member', `Joined ${longDate(member.joinedAt)}`])}</Txt>
       </View>
@@ -82,6 +82,6 @@ function Loaded({ page }: { page: GroupPage }) {
 
 const styles = StyleSheet.create({
   top: { alignItems: 'center', gap: space.sm, paddingVertical: space.md },
-  stats: { flexDirection: 'row', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: space.md },
+  stats: { flexDirection: 'row', borderRadius: radius.lg, backgroundColor: colors.card, paddingVertical: space.md },
   stat: { flex: 1, alignItems: 'center', gap: 2 },
 });

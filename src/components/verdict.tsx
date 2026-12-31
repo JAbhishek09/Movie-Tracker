@@ -1,31 +1,37 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { type Verdict, verdictInfo, verdicts } from '@/features/library/types';
-import { colors, radius, space } from '@/theme';
+import { colors, fonts, radius, space } from '@/theme';
 
 import { Icon } from './icon';
 import { Txt } from './text';
 
-export function VerdictBadge({ value }: { value: Verdict }) {
+type StampProps = { value: Verdict; size?: number; tilt?: number; solid?: boolean };
+/** A verdict, pressed on like a rubber stamp. `solid` keeps it readable on top of a poster. */
+export function Stamp({ value, size = 15, tilt = -4, solid }: StampProps) {
   const info = verdictInfo(value);
   return (
-    <View style={styles.badge}>
-      <Icon name={info.icon} size={15} color={info.color} />
-      <Txt variant="small" style={{ color: info.color }}>{info.label}</Txt>
+    <View style={{
+      alignSelf: 'flex-start', transform: [{ rotate: `${tilt}deg` }], borderWidth: Math.max(1.5, size * 0.12), borderColor: info.color, borderRadius: size * 0.34,
+      paddingHorizontal: size * 0.5, paddingVertical: size * 0.14, backgroundColor: solid ? 'rgba(14,12,18,0.86)' : 'transparent',
+    }}>
+      <Txt maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: size, lineHeight: size * 1.22, letterSpacing: 0.3, textTransform: 'uppercase', color: info.color }}>{info.label}</Txt>
     </View>
   );
 }
+export const VerdictBadge = ({ value }: { value: Verdict }) => <Stamp value={value} size={14} tilt={-3} />;
 
 export function Stars({ value }: { value: number }) {
   return (
     <View accessible accessibilityLabel={`${value} of 5 stars`} style={{ flexDirection: 'row' }}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <Icon key={n} name={n <= value ? 'star' : 'star-outline'} size={15} color={n <= value ? colors.accentText : colors.muted} />
+        <Icon key={n} name={n <= value ? 'star' : 'star-outline'} size={15} color={n <= value ? colors.star : colors.muted} />
       ))}
     </View>
   );
 }
 
+const tilts: Record<Verdict, number> = { must_watch: -5, worth_it: 4, one_time: 3, skip: -4 };
 export function VerdictPicker({ value, onChange }: { value: Verdict | null; onChange: (value: Verdict) => void }) {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel="Your verdict" style={styles.grid}>
@@ -38,9 +44,9 @@ export function VerdictPicker({ value, onChange }: { value: Verdict | null; onCh
             accessibilityLabel={option.label}
             aria-checked={on}
             onPress={() => onChange(option.value)}
-            style={[styles.option, on && { borderColor: option.color, backgroundColor: colors.background }]}>
-            <Icon name={option.icon} color={on ? option.color : colors.muted} />
-            <Txt variant="label" tone={on ? 'text' : 'muted'}>{option.label}</Txt>
+            style={[styles.option, on && styles.optionOn]}>
+            <View style={{ alignSelf: 'center' }}><Stamp value={option.value} size={24} tilt={tilts[option.value]} /></View>
+            <Txt variant="small" tone={on ? 'text' : 'muted'}>{option.meaning}</Txt>
           </Pressable>
         );
       })}
@@ -60,7 +66,7 @@ export function StarPicker({ value, onChange }: { value: number | null; onChange
           // Tapping the same star again clears it.
           onPress={() => onChange(value === n ? null : n)}
           style={styles.star}>
-          <Icon name={value !== null && n <= value ? 'star' : 'star-outline'} size={32} color={value !== null && n <= value ? colors.accentText : colors.muted} />
+          <Icon name={value !== null && n <= value ? 'star' : 'star-outline'} size={32} color={value !== null && n <= value ? colors.star : colors.muted} />
         </Pressable>
       ))}
     </View>
@@ -89,12 +95,10 @@ export function VerdictBar({ counts }: { counts: Record<Verdict, number> }) {
 const styles = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  option: {
-    flexGrow: 1, flexBasis: '47%', minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
-  },
+  option: { flexGrow: 1, flexBasis: '47%', minHeight: 96, alignItems: 'center', justifyContent: 'center', gap: space.md, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.05)' },
+  optionOn: { backgroundColor: 'rgba(255,255,255,0.18)' },
   stars: { flexDirection: 'row', justifyContent: 'center' },
   star: { width: 50, height: 48, alignItems: 'center', justifyContent: 'center' },
-  bar: { height: 8, flexDirection: 'row', gap: 2, borderRadius: 4, overflow: 'hidden' },
+  bar: { height: 12, flexDirection: 'row', gap: 3, borderRadius: 6, overflow: 'hidden' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: 4 },
 });

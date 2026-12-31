@@ -46,10 +46,10 @@ export type DiaryRow = ViewingInput & { id: number; title: Summary; season: numb
 /** What the diary shows: a movie, a whole show, or a day's episodes of one show. */
 export type DiaryEntry = ViewingInput & { ids: number[]; title: Summary; episodes: EpisodeRef[]; tags: string[] };
 
-export const verdicts: { value: Verdict; label: string; icon: IconName; color: string }[] = [
-  { value: 'must_watch', label: 'Must Watch', icon: 'fire', color: colors.success },
-  { value: 'worth_it', label: 'Worth It', icon: 'thumb-up-outline', color: '#5BB8F0' },
-  { value: 'one_time', label: 'One Time', icon: 'numeric-1-circle-outline', color: colors.star },
-  { value: 'skip', label: 'Skip', icon: 'close-circle-outline', color: colors.accentText },
+export const verdicts: { value: Verdict; label: string; meaning: string; icon: IconName; color: string }[] = [
+  { value: 'must_watch', label: 'Must Watch', meaning: 'Tell everyone', icon: 'fire', color: colors.success },
+  { value: 'worth_it', label: 'Worth It', meaning: 'Good time', icon: 'thumb-up-outline', color: '#79B8FF' },
+  { value: 'one_time', label: 'One Time', meaning: 'Once is enough', icon: 'numeric-1-circle-outline', color: colors.star },
+  { value: 'skip', label: 'Skip', meaning: 'Not for me', icon: 'close-circle-outline', color: '#FF8580' },
 ];
 export const verdictInfo = (value: Verdict) => verdicts.find((v) => v.value === value) ?? verdicts[0]!;

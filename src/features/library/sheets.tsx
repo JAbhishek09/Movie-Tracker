@@ -8,7 +8,8 @@ import { Field } from '@/components/field';
 import { Icon, type IconName } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
 import { Txt } from '@/components/text';
-import { StarPicker, VerdictPicker } from '@/components/verdict';
+import { Poster } from '@/components/titles';
+import { Stamp, StarPicker, VerdictPicker } from '@/components/verdict';
 import { toPastDate } from '@/features/auth/validation';
 import { PickGroupsSheet } from '@/features/groups/sheets';
 import { PickListsSheet } from '@/features/lists/sheets';
@@ -81,6 +82,7 @@ function ActionsSheet({ title, onClose }: { title: Summary; onClose: () => void 
         {row('send-outline', 'Recommend to a friend', () => open({ kind: 'recommend', title }))}
         {row('account-group-outline', 'Add to a group', () => open({ kind: 'groups', title }))}
         {row('playlist-plus', 'Add to a list', () => open({ kind: 'lists', title }))}
+        {row('note-edit-outline', item?.note ? 'Edit private note' : 'Add a private note', () => open({ kind: 'note', title }))}
         {item?.verdict && row('pencil-outline', 'Edit verdict', () => open({ kind: 'rate', title }))}
         {row('information-outline', 'See details', then(() =>
           router.push({ pathname: '/title/[type]/[id]', params: { type: title.type, id: String(title.tmdbId) } })))}
@@ -162,8 +164,9 @@ function RateSheet({ title, withViewing, onClose }: { title: Summary; withViewin
 
   return (
     <Sheet
-      title={title.name}
-      subtitle={withViewing ? 'How was it?' : 'Edit your verdict'}
+      big
+      title="Kaisi lagi?"
+      subtitle={withViewing ? title.name : `Edit your verdict on ${title.name}`}
       onClose={onClose}
       footer={
         <>
@@ -176,6 +179,10 @@ function RateSheet({ title, withViewing, onClose }: { title: Summary; withViewin
           )}
         </>
       }>
+      <View style={styles.stage}>
+        <Poster rounded path={title.posterPath} name={title.name} width={112} />
+        {verdict && <View style={styles.pressed}><Stamp solid value={verdict} size={34} tilt={-9} /></View>}
+      </View>
       <VerdictPicker value={verdict} onChange={setVerdict} />
       <Txt variant="small" tone="muted" center>Stars are optional</Txt>
       <StarPicker value={stars} onChange={setStars} />
@@ -257,6 +264,8 @@ function EntrySheet({ entry, onClose }: { entry: DiaryEntry; onClose: () => void
 }
 
 const styles = StyleSheet.create({
+  stage: { alignItems: 'center', justifyContent: 'center' },
+  pressed: { position: 'absolute', alignItems: 'center' },
   action: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.lg },
   date: { flexDirection: 'row', gap: space.md },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

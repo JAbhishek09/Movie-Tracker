@@ -10,7 +10,7 @@ type Props = {
   /** Says which one, when the same button repeats in a list. */
   about?: string;
   onPress: () => void;
-  kind?: 'primary' | 'outline' | 'white' | 'link';
+  kind?: 'primary' | 'outline' | 'link';
   icon?: IconName;
   disabled?: boolean;
   busy?: boolean;
@@ -18,7 +18,7 @@ type Props = {
 
 export function Button({ label, about, onPress, kind = 'primary', icon, disabled, busy }: Props) {
   const off = disabled || busy;
-  const color = kind === 'white' ? '#16181C' : kind === 'link' ? colors.accentText : colors.text;
+  const color = kind === 'primary' ? colors.ink : kind === 'link' ? colors.accentText : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -42,12 +42,11 @@ export function Button({ label, about, onPress, kind = 'primary', icon, disabled
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 50, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.sm,
+    minHeight: 52, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.sm,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm,
   },
-  primary: { backgroundColor: colors.accent },
-  outline: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-  white: { backgroundColor: colors.white },
+  primary: { backgroundColor: colors.cream },
+  outline: { backgroundColor: colors.fill },
   link: { minHeight: 44 },
   off: { opacity: 0.45 },
   pressed: { opacity: 0.75 },

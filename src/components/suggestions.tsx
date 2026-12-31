@@ -1,42 +1,95 @@
 import { Link } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useForYou, useMoreFrom } from '@/features/suggestions/api';
-import { reasonOf, rowHeading } from '@/features/suggestions/pick';
-import type { Details, Maker } from '@/features/titles/api';
+import { useForYou, useMoreLike } from '@/features/suggestions/api';
+import { byKind, kindLabel, reasonOf } from '@/features/suggestions/pick';
+import { type Maker, type Person, type Summary, type TitleType, usePerson } from '@/features/titles/api';
+import { useLayout } from '@/lib/use-layout';
 import { space } from '@/theme';
 
+import { ChipRow, Segments } from './chips';
 import { Loading } from './state-view';
 import { Txt } from './text';
 import { TitleShelf } from './title-grid';
 
+type Kind = 'all' | TitleType;
+
 /** On Home. An extra, so it stays quiet when it has nothing or cannot load. */
 export function ForYou() {
-  const { rows, loading } = useForYou();
+  const [kind, setKind] = useState<Kind>('all');
+  const { rows, loading } = useForYou(kind);
   if (loading) return <><Txt variant="heading">For you</Txt><Loading /></>;
-  return rows.map((row) => (
-    <View key={row.key} style={styles.row}>
-      <Txt variant="heading">{row.heading}</Txt>
-      <TitleShelf titles={row.titles} cardWidth={132} detail={(title) => reasonOf(title.makers)} />
+  if (rows.length === 0 && kind === 'all') return null;
+  return (
+    <>
+      <View style={styles.kinds}><Segments<Kind> label="Suggestions" value={kind} onChange={setKind} options={[{ value: 'all', label: 'For you' }, { value: 'movie', label: 'Movies' }, { value: 'tv', label: 'Web series' }]} /></View>
+      {rows.length === 0 && <Txt tone="muted">Nothing here yet. Mark more titles as Must Watch to get suggestions.</Txt>}
+      {rows.map((row) => (
+        <View key={row.key} style={styles.row}>
+          <Txt variant="heading">{row.heading}</Txt>
+          <TitleShelf titles={row.titles} cardWidth={124} detail={(title) => reasonOf(title.makers)} />
+        </View>
+      ))}
+    </>
+  );
+}
+
+const personPage = (maker: { id: number }) => ({ pathname: '/person/[id]', params: { id: String(maker.id) } }) as const;
+
+/** Movies in one row and shows in another. */
+function Shelves<T extends Summary>({ titles, first, detail }: { titles: T[]; first: TitleType; detail?: (title: T) => string }) {
+  const { wide, columns } = useLayout();
+  return byKind(titles, first).map((group) => (
+    <View key={group.type} style={styles.shelf}>
+      <Txt variant="label" tone="muted">{kindLabel[group.type]}</Txt>
+      <TitleShelf titles={wide ? group.titles.slice(0, columns) : group.titles} cardWidth={118} detail={detail} />
     </View>
   ));
 }
 
-const personPage = (maker: Maker) => ({ pathname: '/person/[id]', params: { id: String(maker.id) } }) as const;
-
-/** On a title's page: its director or creator, then its leads. */
-export function MoreFrom({ title }: { title: Details }) {
-  return useMoreFrom(title).map(({ maker, titles }) => (
-    <View key={`${maker.role}-${maker.id}`} style={styles.row}>
+/** Under a title, wherever it is opened: what to watch next, by its stars, its maker and its kind of story. */
+export function MoreLike({ title }: { title: Summary }) {
+  const { rows, similar, best, loading } = useMoreLike(title);
+  const [from, setFrom] = useState('best');
+  if (loading && best.length === 0) return <Loading />;
+  if (best.length === 0) return null;
+  const people = [...rows].sort((a, b) => Number(a.maker.role !== 'actor') - Number(b.maker.role !== 'actor'));
+  const chosen = people.find((row) => String(row.maker.id) === from);
+  return (
+    <View style={styles.row}>
       <View style={styles.heading}>
-        <Txt variant="heading" style={{ flex: 1 }}>{rowHeading(maker)}</Txt>
-        <Link href={personPage(maker)} asChild>
-          <Pressable accessibilityRole="link" accessibilityLabel={`See all by ${maker.name}`} hitSlop={12}><Txt variant="label" tone="accentText">See all</Txt></Pressable>
-        </Link>
+        <View style={{ flex: 1 }}>
+          <Txt variant="display" style={styles.more}>Aur dekho</Txt>
+          <Txt variant="small" tone="muted">More like {title.name}</Txt>
+        </View>
+        {chosen && (
+          <Link href={personPage(chosen.maker)} asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel={`See all by ${chosen.maker.name}`} hitSlop={12}><Txt variant="label" tone="accentText">See all</Txt></Pressable>
+          </Link>
+        )}
       </View>
-      <TitleShelf titles={titles} cardWidth={112} />
+      <View style={styles.bleed}>
+        <ChipRow label="Based on" value={from} onChange={setFrom} options={[
+          { value: 'best', label: 'Best matches' }, ...people.map(({ maker }) => ({ value: String(maker.id), label: maker.name })), ...(similar.length > 0 ? [{ value: 'similar', label: 'Similar' }] : []),
+        ]} />
+      </View>
+      {chosen ? <Shelves titles={chosen.titles} first={title.type} /> : from === 'similar' ? <Shelves titles={similar} first={title.type} />
+        : <Shelves titles={best} first={title.type} detail={(t) => reasonOf(t.makers)} />}
     </View>
-  ));
+  );
+}
+
+/** Under an actor or director someone searched for. */
+export function PersonTitles({ person }: { person: Person }) {
+  const titles = usePerson(person.id).data?.titles ?? [];
+  if (titles.length === 0) return null;
+  return (
+    <View style={styles.row}>
+      <Txt variant="heading">{person.knownFor === 'Director' ? 'By' : 'With'} {person.name}</Txt>
+      <Shelves titles={titles} first="movie" />
+    </View>
+  );
 }
 
 /** Names that open the person's page. */
@@ -56,6 +109,10 @@ export function MakerNames({ makers }: { makers: Maker[] }) {
 
 const styles = StyleSheet.create({
   row: { gap: space.lg },
+  kinds: { width: '100%', maxWidth: 460 },
+  more: { fontSize: 32, lineHeight: 36 },
+  shelf: { gap: space.sm },
+  bleed: { marginHorizontal: -space.lg },
   heading: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   names: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: space.sm },
 });

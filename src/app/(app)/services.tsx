@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   grid: { gap: space.sm },
   service: {
     minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
+    borderRadius: radius.md, backgroundColor: colors.card,
   },
   on: { borderColor: colors.accent, backgroundColor: colors.accentDim },
 });

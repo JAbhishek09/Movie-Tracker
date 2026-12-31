@@ -55,7 +55,7 @@ export default function PeopleStep() {
     const canAdd = person.state === 'none' || person.state === 'received';
     return (
       <View key={person.id} style={styles.row}>
-        <Avatar path={person.photo_path} />
+        <Avatar name={person.name} path={person.photo_path} />
         <View style={{ flex: 1 }}>
           <Txt variant="label" numberOfLines={1}>{person.name}</Txt>
           <Txt variant="small" tone="muted">@{person.username}</Txt>
@@ -107,7 +107,7 @@ export default function PeopleStep() {
 }
 
 const styles = StyleSheet.create({
-  group: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.md },
+  group: { borderRadius: radius.lg, backgroundColor: colors.card, paddingHorizontal: space.md },
   row: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: space.md },
   add: { minHeight: 44, minWidth: 72, paddingHorizontal: space.md, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   state: { flexDirection: 'row', alignItems: 'center', gap: 4 },

@@ -115,7 +115,7 @@ export function SharedListCard({ list }: { list: SharedListInfo }) {
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
-  card: { gap: space.sm, padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  card: { gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.card },
   list: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: space.md },
   actions: { flexDirection: 'row', gap: space.lg },
   action: { minHeight: 44, minWidth: 64, flexDirection: 'row', alignItems: 'center', gap: 6 },

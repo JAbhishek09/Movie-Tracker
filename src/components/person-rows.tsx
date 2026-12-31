@@ -14,7 +14,7 @@ export function AppPersonRow({ person, detail, children }: { person: Person; det
     <View style={styles.row}>
       <Link href={{ pathname: '/u/[username]', params: { username: person.username } }} asChild>
         <Pressable accessibilityRole="link" accessibilityLabel={person.name} style={styles.main}>
-          <Avatar path={person.photo_path} />
+          <Avatar name={person.name} path={person.photo_path} />
           <View style={{ flex: 1 }}>
             <Txt variant="label" numberOfLines={1}>{person.name}</Txt>
             <Txt variant="small" tone="muted" numberOfLines={1}>{detail ?? `@${person.username}`}</Txt>
@@ -30,8 +30,8 @@ type SmallProps = { label: string; spoken?: string; onPress: () => void; quiet?:
 export function SmallButton({ label, spoken, onPress, quiet, disabled }: SmallProps) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={spoken ?? label} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [styles.small, quiet && { borderColor: colors.border }, (pressed || disabled) && { opacity: 0.5 }]}>
-      <Txt variant="label" tone={quiet ? 'muted' : 'accentText'}>{label}</Txt>
+      style={({ pressed }) => [styles.small, !quiet && { backgroundColor: colors.cream }, (pressed || disabled) && { opacity: 0.5 }]}>
+      <Txt variant="label" tone={quiet ? 'text' : 'ink'}>{label}</Txt>
     </Pressable>
   );
 }
@@ -39,8 +39,8 @@ export function SmallButton({ label, spoken, onPress, quiet, disabled }: SmallPr
 export const PeopleCard = ({ children }: { children: ReactNode }) => <View style={styles.card}>{children}</View>;
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.md },
+  card: { borderRadius: radius.lg, backgroundColor: colors.card, paddingHorizontal: space.md },
   row: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   main: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  small: { minHeight: 44, minWidth: 68, paddingHorizontal: space.md, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  small: { minHeight: 44, minWidth: 68, paddingHorizontal: space.md, borderRadius: radius.sm, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center' },
 });

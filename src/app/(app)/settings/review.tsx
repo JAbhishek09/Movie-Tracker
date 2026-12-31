@@ -124,6 +124,6 @@ function Suspended({ items }: { items: Inbox['suspended'] }) {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.sm, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  card: { gap: space.sm, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
   quote: { gap: 6, padding: space.md, borderRadius: radius.md, backgroundColor: colors.raised },
 });

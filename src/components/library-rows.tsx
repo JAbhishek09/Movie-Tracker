@@ -6,14 +6,14 @@ import type { ListName } from '@/features/library/lists';
 import { useSheet } from '@/features/library/sheets';
 import type { DiaryEntry, LibraryItem } from '@/features/library/types';
 import { joinFacts, longDate, plural } from '@/features/titles/format';
-import { PAGE, useLayout } from '@/lib/use-layout';
+import { PAGE, TAB_BAR, useLayout } from '@/lib/use-layout';
 import { colors, space } from '@/theme';
 
-import { Icon } from './icon';
+import { Icon, IconButton } from './icon';
 import { ProgressBar } from './progress-bar';
 import { Txt } from './text';
-import { TitleRow } from './titles';
-import { Stars, VerdictBadge } from './verdict';
+import { TitleCard, TitleRow } from './titles';
+import { Stamp, Stars, VerdictBadge } from './verdict';
 
 /** Verdict, stars and the start of a review. Spoilers stay hidden, even your own. */
 function Mine({ item }: { item: LibraryItem }) {
@@ -113,9 +113,25 @@ export function DiaryRow({ entry, item }: { entry: DiaryEntry; item?: LibraryIte
   );
 }
 
+/** Poster first. The stamp says what you thought, the line under it what matters in this list. */
+function LibraryTile({ item, list, today, where }: LibraryRowProps) {
+  const open = useSheet();
+  const waiting = isWatching(item);
+  const next = waiting ? nextUp(item.seasons, item.episodesSeen) : null;
+  const line = where ? `On ${where}` : next ? `Next: ${episodeLabel(next.season, next.episode)}` : contextOf(item, list, today);
+  return (
+    <View style={{ gap: 6 }}>
+      <TitleCard title={item} width="100%" plain detail={line} />
+      {item.verdict && <View style={styles.stamp} pointerEvents="none"><Stamp solid value={item.verdict} size={13} tilt={5} /></View>}
+      <View style={styles.dots}><IconButton name="dots-vertical" label={`Options for ${item.name}`} onPress={() => open({ kind: 'actions', title: item })} /></View>
+    </View>
+  );
+}
+
 type ListProps = { items: LibraryItem[]; list: ListName; today: string; header: ReactElement; empty: ReactElement; where?: Map<number, string> };
 export function LibraryList({ items, list, today, header, empty, where }: ListProps) {
-  const columns = useLayout().wide ? 2 : 1;
+  const { wide, columns: most } = useLayout();
+  const columns = wide ? most : 3;
   return (
     <FlatList
       key={columns}
@@ -123,7 +139,7 @@ export function LibraryList({ items, list, today, header, empty, where }: ListPr
       numColumns={columns}
       keyExtractor={(item) => String(item.id)}
       renderItem={({ item }) => (
-        <View style={{ width: `${100 / columns}%`, padding: 6 }}><LibraryRow item={item} list={list} today={today} where={where?.get(item.id)} /></View>
+        <View style={{ width: `${100 / columns}%`, padding: 6 }}><LibraryTile item={item} list={list} today={today} where={where?.get(item.id)} /></View>
       )}
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
@@ -134,7 +150,9 @@ export function LibraryList({ items, list, today, header, empty, where }: ListPr
 }
 
 const styles = StyleSheet.create({
+  stamp: { position: 'absolute', top: 8, right: 5 },
+  dots: { position: 'absolute', right: -4, bottom: -4 },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md, rowGap: 2 },
   place: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  list: { width: '100%', maxWidth: PAGE, alignSelf: 'center', padding: 10, paddingBottom: 90, flexGrow: 1 },
+  list: { width: '100%', maxWidth: PAGE, alignSelf: 'center', padding: 10, paddingBottom: TAB_BAR, flexGrow: 1 },
 });

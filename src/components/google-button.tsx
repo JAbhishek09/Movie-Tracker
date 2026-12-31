@@ -28,7 +28,7 @@ export function GoogleButton() {
   };
   return (
     <View style={{ gap: space.lg }}>
-      <Button kind="white" icon="google" label="Continue with Google" busy={busy} onPress={() => void press()} />
+      <Button kind="outline" icon="google" label="Continue with Google" busy={busy} onPress={() => void press()} />
       {error && <Txt variant="small" tone="accentText" center>{error}</Txt>}
       <View style={styles.or}>
         <View style={styles.line} /><Txt variant="small" tone="muted">OR</Txt><View style={styles.line} />

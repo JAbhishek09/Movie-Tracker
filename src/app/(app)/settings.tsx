@@ -7,12 +7,15 @@ import { ConfirmSheet } from '@/components/confirm-sheet';
 import { NavRow, Section } from '@/components/rows';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Txt } from '@/components/text';
+import { VerdictBar } from '@/components/verdict';
 import { signOutOthers, useHasPassword, useStatus } from '@/features/account/api';
 import { logOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/session';
 import { useCity } from '@/features/cinema/api';
 import { cityLabel } from '@/features/cinema/cities';
 import { CitySheet } from '@/features/cinema/city-sheet';
+import { useLibrary } from '@/features/library/api';
+import { statsOf } from '@/features/library/lists';
 import { APP_NAME } from '@/lib/app';
 import { env } from '@/lib/env';
 import { useToast } from '@/lib/toast';
@@ -23,6 +26,7 @@ const to = (page: Href) => () => router.push(page);
 export default function Settings() {
   const { profile, session } = useSession();
   const status = useStatus();
+  const verdictCounts = statsOf(useLibrary().data ?? []).verdicts;
   const hasPassword = useHasPassword();
   const toast = useToast();
   const city = useCity().data;
@@ -31,13 +35,16 @@ export default function Settings() {
   return (
     <Screen layout="text" header={<Header onBack={goBack} title="Settings" />}>
       <View style={styles.me}>
-        <Avatar path={profile?.photo_path} size={64} />
+        <Avatar name={profile?.name} path={profile?.photo_path} size={64} />
         <View style={{ flex: 1 }}>
           <Txt variant="heading" numberOfLines={1}>{profile?.name}</Txt>
           <Txt variant="small" tone="muted">@{profile?.username}</Txt>
           {profile?.bio ? <Txt variant="small" numberOfLines={2}>{profile.bio}</Txt> : null}
         </View>
       </View>
+      {Object.values(verdictCounts).some((n) => n > 0) && (
+        <View style={styles.verdicts}><Txt variant="heading">Your verdicts</Txt><VerdictBar counts={verdictCounts} /></View>
+      )}
       {status?.admin && (
         <Section title="Running the app">
           <NavRow icon="shield-account-outline" label="Reports and feedback" count={status.waiting} onPress={to('/settings/review')} />
@@ -85,5 +92,6 @@ export default function Settings() {
 }
 
 const styles = StyleSheet.create({
-  me: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  verdicts: { gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
+  me: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
 });

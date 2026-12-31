@@ -20,19 +20,17 @@ export default function Splash() {
           <Button kind="link" label="Skip intro" onPress={() => router.push('/auth/age')} />
         </>
       }>
-      {!wide && <LinearGradient colors={[colors.accentDim, colors.background]} style={styles.glow} pointerEvents="none" />}
+      {!wide && <LinearGradient colors={['#7A1218', colors.background]} style={styles.glow} pointerEvents="none" />}
       <View style={styles.center}>
         <Brand large />
-        <Txt center tone="muted" style={styles.tagline}>
-          {'Movies worth recommending.\nMovies worth remembering.'}
-        </Txt>
+        <Txt style={styles.tagline}>{'Movies worth recommending.\nMovies worth remembering.'}</Txt>
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  glow: { position: 'absolute', top: 0, left: 0, right: 0, height: 340 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl, minHeight: 360 },
-  tagline: { fontSize: 17, lineHeight: 26 },
+  glow: { position: 'absolute', top: 0, left: 0, right: 0, height: 460 },
+  center: { flex: 1, justifyContent: 'flex-end', gap: space.lg, minHeight: 360, paddingBottom: space.lg },
+  tagline: { fontSize: 18, lineHeight: 27 },
 });

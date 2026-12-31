@@ -29,10 +29,10 @@ export function GroupPicture({ group, localUri, size }: PictureProps) {
   );
 }
 
-export function Faces({ people, total }: { people: { id: string; photo_path: string | null }[]; total: number }) {
+export function Faces({ people, total }: { people: { id: string; name?: string; photo_path: string | null }[]; total: number }) {
   return (
     <View style={styles.faces} aria-hidden>
-      {people.map((p, i) => <View key={p.id} style={i > 0 && { marginLeft: -8 }}><Avatar path={p.photo_path} size={28} /></View>)}
+      {people.map((p, i) => <View key={p.id} style={i > 0 && { marginLeft: -8 }}><Avatar name={p.name} path={p.photo_path} size={28} /></View>)}
       {total > people.length && <Txt variant="small" tone="muted" style={{ marginLeft: 6 }}>+{total - people.length}</Txt>}
     </View>
   );
@@ -68,7 +68,7 @@ export function EventRow({ event, me, where }: EventProps) {
   };
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={where ? `${text}, in ${where.name}` : text} onPress={open} style={styles.event}>
-      <Avatar path={person.photo_path} size={38} />
+      <Avatar name={person.name} path={person.photo_path} size={38} />
       <View style={{ flex: 1, gap: 2 }}>
         <Txt>{text}</Txt>
         {event.verdict && (
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
   faces: { flexDirection: 'row', alignItems: 'center' },
   card: {
     flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
+    borderRadius: radius.lg, backgroundColor: colors.card,
   },
   event: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },

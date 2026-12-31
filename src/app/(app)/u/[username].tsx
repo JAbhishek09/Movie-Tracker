@@ -50,7 +50,7 @@ function Body({ page }: { page: PersonPage }) {
   return (
     <>
       <View style={styles.top}>
-        <Avatar path={person.photo_path} size={96} />
+        <Avatar name={person.name} path={person.photo_path} size={96} />
         <Txt variant="title" center>{person.name}</Txt>
         <Txt tone="muted">@{person.username}</Txt>
         {page.bio ? <Txt center>{page.bio}</Txt> : null}

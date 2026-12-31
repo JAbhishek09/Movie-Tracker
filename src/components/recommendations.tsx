@@ -35,8 +35,8 @@ export function RecommendationButtons({ item }: { item: Recommendation }) {
   const button = (icon: IconName, label: string, onPress: () => void, main = false) => (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${item.title.name}`} disabled={!ready} onPress={onPress}
       style={({ pressed }) => [styles.button, main && styles.main, (pressed || !ready) && { opacity: 0.55 }]}>
-      <Icon name={icon} size={18} />
-      <Txt variant="small" numberOfLines={1}>{label}</Txt>
+      <Icon name={icon} size={18} color={main ? colors.ink : colors.text} />
+      <Txt variant="small" tone={main ? 'ink' : 'text'} numberOfLines={1}>{label}</Txt>
     </Pressable>
   );
   if (item.status === 'dismissed') return <View style={styles.buttons}>{button('undo-variant', 'Bring back', () => void restore(item))}</View>;
@@ -63,7 +63,7 @@ export function RecommendationCard({ item }: { item: Recommendation }) {
           <Poster path={item.title.posterPath} name={item.title.name} width={78} />
           <View style={{ flex: 1, gap: 4 }}>
             <View style={styles.sender}>
-              <Avatar path={item.sender.photo_path} size={22} />
+              <Avatar name={item.sender.name} path={item.sender.photo_path} size={22} />
               <Txt variant="small" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>{joinFacts([firstName(item.sender), timeAgo(item.createdAt)])}</Txt>
               {isNew && <View style={styles.new}><Txt variant="small">New</Txt></View>}
             </View>
@@ -80,19 +80,19 @@ export function RecommendationCard({ item }: { item: Recommendation }) {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.md, padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  card: { gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.card },
   top: { flexDirection: 'row', gap: space.md },
   sender: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   new: { paddingHorizontal: 7, borderRadius: radius.pill, backgroundColor: colors.accentDim, borderWidth: 1, borderColor: colors.accent },
   buttons: { flexDirection: 'row', gap: space.sm },
   button: {
     flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 6,
-    borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.raised,
+    borderRadius: radius.sm + 2, backgroundColor: colors.fill,
   },
-  main: { backgroundColor: colors.accent, borderColor: colors.accent },
+  main: { backgroundColor: colors.cream },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tag: {
     minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md,
-    borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
+    borderRadius: radius.pill, backgroundColor: colors.card,
   },
 });

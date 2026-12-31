@@ -2,6 +2,8 @@ import { useWindowDimensions } from 'react-native';
 
 export const SIDEBAR = 240;
 export const PAGE = 1160;
+/** Room at the end of a page for the floating menu. */
+export const TAB_BAR = 116;
 const WIDE = 900;
 
 /** Phone layout below 900px. Above it: side menu, wider pages and more columns. */

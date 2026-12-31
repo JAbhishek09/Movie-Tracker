@@ -80,5 +80,5 @@ function Body({ item, others }: { item: Recommendation; others: Recommendation[]
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', gap: space.lg, alignItems: 'center' },
-  note: { padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  note: { padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
 });

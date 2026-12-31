@@ -122,7 +122,7 @@ export function Episodes({ title }: { title: Details }) {
                     {isOut(episode, today) ? joinFacts([longDate(episode.airDate), runtime(episode.runtime)]) : `Airs ${longDate(episode.airDate)}`}
                   </Txt>
                 </View>
-                <Icon name={on ? 'check-circle' : locked ? 'clock-outline' : 'circle-outline'} color={on ? colors.accentText : colors.muted} size={26} />
+                <Icon name={on ? 'check-circle' : locked ? 'clock-outline' : 'circle-outline'} color={on ? colors.success : colors.muted} size={30} />
               </Pressable>
             );
           })}
@@ -135,8 +135,8 @@ export function Episodes({ title }: { title: Details }) {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.sm, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-  list: { paddingHorizontal: space.lg, paddingVertical: space.xs, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  card: { gap: space.sm, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
+  list: { paddingHorizontal: space.lg, paddingVertical: space.xs, borderRadius: radius.lg, backgroundColor: colors.card },
   episode: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   bleed: { marginHorizontal: -space.lg, flexGrow: 0 },
 });

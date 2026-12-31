@@ -32,7 +32,7 @@ export default function Notifications() {
     <Pressable key={notice.id} accessibilityRole="button" accessibilityLabel={`${notice.readAt ? '' : 'Unread: '}${noticeText(notice)}`}
       onPress={() => { if (!notice.readAt) void readNotices(notice.id); openNotice(notice); }} style={styles.row}>
       {!notice.readAt && <View style={styles.dot} />}
-      <Avatar path={notice.actor.photo_path} />
+      <Avatar name={notice.actor.name} path={notice.actor.photo_path} />
       <View style={{ flex: 1 }}>
         <Txt>{noticeText(notice)}</Txt>
         <Txt variant="small" tone="muted">{timeAgo(notice.createdAt)}</Txt>
@@ -59,7 +59,7 @@ export default function Notifications() {
 const styles = StyleSheet.create({
   row: {
     minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
+    borderRadius: radius.lg, backgroundColor: colors.card,
   },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
 });

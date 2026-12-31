@@ -23,4 +23,5 @@ These override the PRD wherever they differ. Items marked * are defaults Claude 
 | 17 | Moderation | One owner reviews reports, within 24 hours. Suspended people keep access to their own data |
 | 18 | Tickets | Kya Dekhu links to BookMyShow and District, and never sells, scrapes or handles money. Prices are typed in by group members |
 | 19 | Movie nights | Any group member can start one. Its maker or the group's owner picks the show. Votes show names |
-| 20 | Suggestions | Chosen from titles marked Favorite, Must Watch or Worth It, by shared directors, creators and actors, then TMDB's similar titles. Worked out when needed, never stored or shown to friends |
+| 20 | Suggestions | Chosen from titles marked Favorite, Must Watch or Worth It, by shared directors, creators and actors, then similar titles. Movies and shows are kept in separate rows. Shown on title pages, under a search and on Home. Worked out when needed, never stored or shown to friends |
+| 21 | New look | Real posters lead and colour the page around them. The main button is cream, red is only for the brand, and verdicts are stamps. Discover is now the Search tab |

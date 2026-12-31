@@ -78,6 +78,6 @@ function ListPage({ list }: { list: CustomList }) {
 const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 760, alignSelf: 'center', gap: space.md, padding: space.lg, paddingBottom: 90, flexGrow: 1 },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  order: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  order: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.card },
   off: { opacity: 0.3, pointerEvents: 'none' },
 });

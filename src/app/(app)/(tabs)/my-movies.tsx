@@ -5,6 +5,7 @@ import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Chip, ChipRow } from '@/components/chips';
 import { Field } from '@/components/field';
+import { IconButton } from '@/components/icon';
 import { DiaryRow, LibraryList, LibraryRow, WatchingRow } from '@/components/library-rows';
 import { ListCards } from '@/components/list-cards';
 import { Header, Screen } from '@/components/screen';
@@ -18,7 +19,7 @@ import { groupDiary, isWatching } from '@/features/library/episodes';
 import { diaryHeading, isUpcoming, type Kind, listOf, type ListName, type Sort, statsOf, watchTime } from '@/features/library/lists';
 import { type DiaryEntry, type LibraryItem, type Verdict, verdicts } from '@/features/library/types';
 import { includedOn, useAvailability, useMyServices } from '@/features/services/api';
-import { useLayout } from '@/lib/use-layout';
+import { TAB_BAR } from '@/lib/use-layout';
 import { useOnline } from '@/lib/use-online';
 import { colors, radius, space } from '@/theme';
 
@@ -36,7 +37,7 @@ export default function MyMovies() {
   const library = useLibrary();
   const online = useOnline();
   return (
-    <Screen inTabs layout="page" scroll={false} header={<Header title="My Movies" subtitle="Your personal movie collection" />}>
+    <Screen inTabs layout="page" scroll={false} header={<Header big title="My Movies" />}>
       <View style={styles.tabs}><ChipRow label="My Movies" options={tabs} value={tab} onChange={show} /></View>
       {!online && <Txt variant="small" tone="muted" style={styles.offline}>You are offline. This is your last saved copy.</Txt>}
       {library.isPending ? <Loading /> : !library.data ? (
@@ -136,11 +137,11 @@ const empties = {
 } as const;
 
 function List({ list, items }: { list: ListName; items: LibraryItem[] }) {
-  const { wide } = useLayout();
   const [kind, setKind] = useState<Kind>('all');
   const [sort, setSort] = useState<Sort>('recent');
   const [search, setSearch] = useState('');
   const [verdict, setVerdict] = useState<Verdict | undefined>();
+  const [filters, setFilters] = useState(false);
   const day = getToday();
   const everything = listOf(items, list, { kind: 'all', sort: 'recent', search: '' }, day);
   const [onMine, setOnMine] = useState(false);
@@ -157,7 +158,7 @@ function List({ list, items }: { list: ListName; items: LibraryItem[] }) {
   if (everything.length === 0) return <Empty {...empties[list]} action={discover} />;
 
   const kinds: { value: Kind; label: string }[] = [
-    { value: 'all', label: `All (${everything.length})` }, { value: 'movie', label: 'Movies' }, { value: 'tv', label: 'TV Shows' },
+    { value: 'all', label: `All (${everything.length})` }, { value: 'movie', label: 'Movies' }, { value: 'tv', label: 'Web series' },
     ...(list === 'watchlist' ? [{ value: 'upcoming' as const, label: 'Upcoming' }] : []),
   ];
   const shuffle = () => {
@@ -181,13 +182,16 @@ function List({ list, items }: { list: ListName; items: LibraryItem[] }) {
               {stats.averageStars !== null && <Stat value={stats.averageStars.toFixed(1)} label="Average stars" />}
             </View>
           )}
-          <Field label={`Search ${list}`} hideLabel icon="magnify" placeholder={`Search your ${list}`} autoCorrect={false}
-            value={search} onChangeText={setSearch} onClear={() => setSearch('')} />
-          <View style={[styles.bleed, wide && { flexDirection: 'row' }]}>
-            <ChipRow label="Type" options={kinds} value={kind} onChange={setKind} />
-            <ChipRow label="Sort by" options={sorts} value={sort} onChange={setSort} />
+          <View style={styles.find}>
+            <View style={{ flex: 1 }}><Field label={`Search ${list}`} hideLabel icon="magnify" placeholder={`Search your ${list}`} autoCorrect={false}
+            value={search} onChangeText={setSearch} onClear={() => setSearch('')} /></View>
+            <View style={[styles.filter, (filters || sort !== 'recent' || Boolean(verdict)) && { backgroundColor: colors.cream }]}>
+              <IconButton name="tune-variant" label={filters ? 'Hide sorting' : 'Sort and filter'} color={filters || sort !== 'recent' || verdict ? colors.ink : colors.text} onPress={() => setFilters(!filters)} />
+            </View>
           </View>
-          {list === 'watched' && (
+          <View style={styles.bleed}><ChipRow label="Type" options={kinds} value={kind} onChange={setKind} /></View>
+          {filters && <View style={styles.bleed}><ChipRow label="Sort by" options={sorts} value={sort} onChange={setSort} /></View>}
+          {filters && list === 'watched' && (
             <View style={styles.bleed}>
               <ChipRow<Verdict | undefined> label="Verdict" value={verdict} onChange={setVerdict}
                 options={[{ value: undefined, label: 'Any verdict' }, ...verdicts.map((v) => ({ value: v.value as Verdict | undefined, label: v.label }))]} />
@@ -260,11 +264,13 @@ function Diary({ items }: { items: LibraryItem[] }) {
 const styles = StyleSheet.create({
   tabs: { width: '100%', maxWidth: 1160, alignSelf: 'center' },
   offline: { paddingHorizontal: space.lg, paddingTop: space.xs },
-  page: { width: '100%', maxWidth: 1160, alignSelf: 'center', gap: space.md, padding: space.lg, paddingBottom: 90, flexGrow: 1 },
-  stats: { flexDirection: 'row', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: space.md },
+  page: { width: '100%', maxWidth: 1160, alignSelf: 'center', gap: space.md, padding: space.lg, paddingBottom: TAB_BAR, flexGrow: 1 },
+  stats: { flexDirection: 'row', borderRadius: radius.lg, backgroundColor: colors.card, paddingVertical: space.md },
   stat: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 2 },
-  card: { gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  card: { gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  find: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  filter: { width: 54, height: 54, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised },
   tools: { gap: space.md, padding: 6, paddingBottom: space.sm },
   bleed: { marginHorizontal: -space.lg },
   services: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },

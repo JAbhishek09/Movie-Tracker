@@ -29,5 +29,5 @@ export default function MyReports() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 4, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  card: { gap: 4, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
 });

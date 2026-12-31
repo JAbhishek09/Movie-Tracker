@@ -89,7 +89,7 @@ export function InviteSheet({ page, onClose }: { page: GroupPage; onClose: () =>
         return (
           <Pressable key={friend.id} accessibilityRole="checkbox" accessibilityLabel={friend.name} aria-checked={on}
             onPress={() => setPicked(on ? picked.filter((id) => id !== friend.id) : [...picked, friend.id])} style={styles.row}>
-            <Avatar path={friend.photo_path} size={38} />
+            <Avatar name={friend.name} path={friend.photo_path} size={38} />
             <Txt variant="label" style={{ flex: 1 }} numberOfLines={1}>{friend.name}</Txt>
             <Icon name={on ? 'checkbox-marked' : 'checkbox-blank-outline'} color={on ? colors.accentText : colors.muted} />
           </Pressable>

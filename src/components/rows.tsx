@@ -43,12 +43,12 @@ export function ChoiceRow({ label, detail, on, onPress, role, disabled }: Choice
         <Txt variant="label">{label}</Txt>
         {detail && <Txt variant="small" tone="muted">{detail}</Txt>}
       </View>
-      <Icon name={icon} size={role === 'switch' ? 36 : 24} color={on ? colors.accentText : colors.muted} />
+      <Icon name={icon} size={role === 'switch' ? 36 : 24} color={on ? colors.success : colors.muted} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.lg },
+  card: { borderRadius: radius.lg, backgroundColor: colors.card, paddingHorizontal: space.lg },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
 });

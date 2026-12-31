@@ -30,7 +30,7 @@ export function Field({ label, icon, password, error, hint, hideLabel, onClear, 
           ref={ref}
           accessibilityLabel={label}
           placeholderTextColor={colors.muted}
-          selectionColor={colors.accent}
+          selectionColor={colors.accentText}
           keyboardAppearance="dark"
           maxFontSizeMultiplier={1.6}
           {...input}
@@ -66,11 +66,11 @@ export function Field({ label, icon, password, error, hint, hideLabel, onClear, 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
   box: {
-    minHeight: 52, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
+    minHeight: 54, borderRadius: radius.md, borderWidth: 1, borderColor: 'transparent', backgroundColor: colors.raised,
     flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: 14, paddingRight: 4,
   },
   tall: { alignItems: 'flex-start', minHeight: 104 },
-  focused: { borderColor: colors.accent },
+  focused: { borderColor: colors.cream },
   bad: { borderColor: colors.accentText },
   inputTall: { minHeight: 100, textAlignVertical: 'top' },
   input: { flex: 1, minWidth: 0, color: colors.text, fontFamily: fonts.regular, fontSize: 16, paddingVertical: 12, ...noOutline },

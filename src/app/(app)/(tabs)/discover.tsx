@@ -22,7 +22,7 @@ export default function Discover() {
   const cinemas = useInCinemas(useMyServices().data?.country === 'IN');
   const { wide } = useLayout();
   return (
-    <Screen inTabs layout="page" header={<Header title="Discover" subtitle="Find your next movie or show" />}>
+    <Screen inTabs layout="page" header={<Header big title="Search" />}>
       <Pressable accessibilityRole="search" accessibilityLabel="Search movies, shows, actors and directors" onPress={() => router.push('/search')} style={styles.search}>
         <Icon name="magnify" color={colors.muted} />
         <Txt tone="muted" numberOfLines={1} style={{ flex: 1 }}>Search movies, actors, directors…</Txt>
@@ -56,6 +56,6 @@ export default function Discover() {
 }
 
 const styles = StyleSheet.create({
-  search: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 14, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  search: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: colors.raised },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: '2.7%', rowGap: space.md },
 });

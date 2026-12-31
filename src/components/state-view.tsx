@@ -11,7 +11,7 @@ import { Txt } from './text';
 export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
     <View style={styles.wrap} accessibilityLabel={label} accessibilityRole="progressbar">
-      <ActivityIndicator color={colors.accent} size="large" />
+      <ActivityIndicator color={colors.cream} size="large" />
     </View>
   );
 }
@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
   wrap: { flex: 1, minHeight: 260, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.md },
   icon: {
     width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm,
-    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
+    backgroundColor: colors.card,
   },
   action: { width: '100%', maxWidth: 340, marginTop: space.md },
 });

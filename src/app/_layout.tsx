@@ -1,3 +1,4 @@
+import { BigShouldersDisplay_800ExtraBold } from '@expo-google-fonts/big-shoulders-display';
 import {
   Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, useFonts,
 } from '@expo-google-fonts/figtree';
@@ -25,11 +26,11 @@ void SplashScreen.preventAutoHideAsync();
 
 const theme = {
   ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: colors.background, card: colors.background, primary: colors.accent, border: colors.border },
+  colors: { ...DarkTheme.colors, background: colors.background, card: colors.background, primary: colors.cream, border: colors.border },
 };
 
 export default function RootLayout() {
-  const [loaded, fontError] = useFonts({ Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold });
+  const [loaded, fontError] = useFonts({ Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, BigShouldersDisplay_800ExtraBold });
   const fontsReady = loaded || Boolean(fontError);
 
   useEffect(() => {

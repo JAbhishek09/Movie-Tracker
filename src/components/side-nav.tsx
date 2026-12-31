@@ -14,8 +14,7 @@ import { Txt } from './text';
 
 const items = [
   { href: '/', label: 'Home', icon: 'home-outline', active: 'home' },
-  { href: '/discover', label: 'Discover', icon: 'compass-outline', active: 'compass' },
-  { href: '/search', label: 'Search', icon: 'magnify', active: 'magnify' },
+  { href: '/discover', label: 'Search', icon: 'magnify', active: 'magnify' },
   { href: '/friends', label: 'Friends', icon: 'account-heart-outline', active: 'account-heart' },
   { href: '/notifications', label: 'Notifications', icon: 'bell-outline', active: 'bell' },
   { href: '/groups', label: 'Groups', icon: 'account-group-outline', active: 'account-group' },
@@ -32,8 +31,8 @@ export function SideNav() {
       <View style={styles.brand}><Brand /></View>
       <ScrollView contentContainerStyle={{ gap: space.xs }}>
         {items.map((item) => {
-          // Genre pages are part of Discover.
-          const on = path === item.href || (item.href === '/discover' && path.startsWith('/genre'));
+          // Results and genres are part of Search.
+          const on = path === item.href || (item.href === '/discover' && (path === '/search' || path.startsWith('/genre')));
           return (
             <Link key={item.href} href={item.href} asChild>
               <Pressable accessibilityRole="link" accessibilityLabel={item.href === '/notifications' && unread > 0 ? `${item.label}, ${unread} unread` : item.label} aria-current={on ? 'page' : undefined}
@@ -48,7 +47,7 @@ export function SideNav() {
       </ScrollView>
       <Link href="/settings" asChild>
         <Pressable accessibilityRole="link" accessibilityLabel="Settings" style={path === '/settings' ? styles.itemOn : styles.item}>
-          <Avatar path={profile?.photo_path} size={36} />
+          <Avatar name={profile?.name} path={profile?.photo_path} size={36} />
           <View style={{ flex: 1 }}>
             <Txt variant="label" numberOfLines={1}>{profile?.name}</Txt>
             <Txt variant="small" tone="muted" numberOfLines={1}>@{profile?.username}</Txt>
@@ -65,8 +64,8 @@ const item = {
   paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.md,
 } as const;
 const styles = StyleSheet.create({
-  bar: { width: SIDEBAR, padding: space.md, gap: space.lg, backgroundColor: colors.card, borderRightWidth: 1, borderRightColor: colors.border },
+  bar: { width: SIDEBAR, padding: space.md, gap: space.lg, backgroundColor: colors.background },
   brand: { flexDirection: 'row', paddingHorizontal: space.md, paddingVertical: space.md },
   item,
-  itemOn: { ...item, backgroundColor: colors.accentDim },
+  itemOn: { ...item, backgroundColor: colors.fill },
 });

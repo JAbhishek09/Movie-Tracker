@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "kyadekhu",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#050608",
+    "backgroundColor": "#0E0C12",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.kyadekhu.mobile"
@@ -15,7 +15,7 @@
     "android": {
       "package": "app.kyadekhu.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#050608",
+        "backgroundColor": "#0E0C12",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
@@ -29,7 +29,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#050608",
+          "backgroundColor": "#0E0C12",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120
         }

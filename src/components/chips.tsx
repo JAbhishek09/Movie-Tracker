@@ -1,7 +1,7 @@
 import { type ComponentRef, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { colors, radius, space } from '@/theme';
+import { colors, fonts, radius, space } from '@/theme';
 
 import { Txt } from './text';
 
@@ -18,7 +18,7 @@ export function Chip({ label, selected, onPress, role = 'button', accessibilityL
       onPress={onPress}
       hitSlop={4}
       style={[styles.chip, selected && styles.selected]}>
-      <Txt variant="small" tone={selected ? 'text' : 'muted'}>{label}</Txt>
+      <Txt variant="small" tone={selected ? 'ink' : 'text'} style={styles.text}>{label}</Txt>
     </Pressable>
   );
 }
@@ -70,12 +70,29 @@ export function ChipRow<T extends string | number | undefined>({ options, value,
   );
 }
 
+/** For two to four short choices that fit side by side. */
+export function Segments<T extends string>({ options, value, onChange, label }: Omit<RowProps<T>, 'wrap'>) {
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.segments}>
+      {options.map((option) => (
+        <Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={option.label} aria-checked={option.value === value} onPress={() => onChange(option.value)}
+          style={[styles.segment, option.value === value && styles.segmentOn]}>
+          <Txt variant="small" tone={option.value === value ? 'text' : 'muted'} numberOfLines={1} style={styles.text}>{option.label}</Txt>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   chip: {
-    minHeight: 38, justifyContent: 'center', paddingHorizontal: 16, borderRadius: radius.pill,
-    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
+    minHeight: 42, justifyContent: 'center', paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.fill,
   },
-  selected: { backgroundColor: colors.accentDim, borderColor: colors.accent },
+  selected: { backgroundColor: colors.cream },
+  text: { fontFamily: fonts.semibold, fontSize: 14 },
+  segments: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.md, backgroundColor: 'rgba(0,0,0,0.35)' },
+  segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm + 2, paddingHorizontal: 4 },
+  segmentOn: { backgroundColor: 'rgba(255,255,255,0.16)' },
   row: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.xs },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

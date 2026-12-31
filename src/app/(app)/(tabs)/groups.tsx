@@ -23,7 +23,7 @@ export default function Groups() {
   const groups = mine.data?.groups ?? [];
   const invites = mine.data?.invites ?? [];
   return (
-    <Screen inTabs layout="page" header={<Header title="Groups" subtitle="Your private movie circles" />}>
+    <Screen inTabs layout="page" header={<Header big title="Groups" />}>
       {mine.isPending ? <Loading /> : !mine.data ? <ErrorState error={mine.error} onRetry={() => void mine.refetch()} /> : (
         <>
           {invites.length > 0 && <Txt variant="heading">Invitations</Txt>}
@@ -78,6 +78,6 @@ const styles = StyleSheet.create({
   answers: { flexDirection: 'row', gap: space.sm },
   invite: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, padding: space.md,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.card,
+    borderRadius: radius.lg, backgroundColor: colors.card,
   },
 });

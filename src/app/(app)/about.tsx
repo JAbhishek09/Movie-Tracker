@@ -30,5 +30,5 @@ export default function About() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  card: { gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
 });

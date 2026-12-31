@@ -1,29 +1,14 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { colors, fonts } from '@/theme';
-
-import { Icon } from './icon';
 import { Txt } from './text';
 
+/** The name is the question the app answers. */
 export function Brand({ large }: { large?: boolean }) {
-  const size = large ? 46 : 22;
-  const text = { fontFamily: fonts.bold, fontSize: size, lineHeight: size * 1.05 };
+  const size = large ? 96 : 30;
+  const text = { fontSize: size, lineHeight: size * (large ? 0.94 : 1.1) };
   return (
-    <View accessible accessibilityLabel="Kya Dekhu" style={large ? styles.large : styles.small}>
-      <View style={[styles.mark, large && styles.markLarge]}>
-        <Icon name="movie-open-play-outline" size={large ? 52 : 26} color={large ? colors.text : colors.accentText} />
-      </View>
-      <View style={large && { alignItems: 'center' }}>
-        <Txt style={text}>KYA</Txt>
-        <Txt style={text} tone="accentText">DEKHU</Txt>
-      </View>
+    <View accessible accessibilityLabel="Kya Dekhu">
+      <Txt variant="display" maxFontSizeMultiplier={1.1} style={text}>{large ? 'Kya\nDekhu' : 'Kya Dekhu'}<Txt variant="display" tone="accentText" maxFontSizeMultiplier={1.1} style={text}>?</Txt></Txt>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  small: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 10 },
-  large: { alignItems: 'center', gap: 18 },
-  mark: { alignItems: 'center', justifyContent: 'center' },
-  markLarge: { width: 96, height: 96, borderRadius: 24, backgroundColor: colors.accent },
-});

@@ -28,7 +28,7 @@ function Loaded({ page }: { page: GroupPage }) {
           return (
             <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={role === 'owner' ? `${person.name}, owner` : person.name}
               onPress={() => router.push({ pathname: '/group/[id]/member/[username]', params: { id: String(page.group.id), username: person.username } })} style={styles.row}>
-              <Avatar path={person.photo_path} />
+              <Avatar name={person.name} path={person.photo_path} />
               <View style={{ flex: 1 }}>
                 <Txt variant="label" numberOfLines={1}>{person.name}</Txt>
                 <Txt variant="small" tone="muted">{joinFacts([role === 'owner' ? 'Owner' : null, `${plural(added, 'title')} added`])}</Txt>

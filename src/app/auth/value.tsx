@@ -36,6 +36,6 @@ export default function Value() {
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', gap: space.lg, alignItems: 'center', padding: space.lg, minHeight: 116, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  card: { flexDirection: 'row', gap: space.lg, alignItems: 'center', padding: space.lg, minHeight: 116, borderRadius: radius.lg, backgroundColor: colors.card },
   icon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentDim },
 });

@@ -5,24 +5,26 @@ import { useLibraryActions, useLibraryItem, useVerdictTotals } from '@/features/
 import { useSheet } from '@/features/library/sheets';
 import type { Summary } from '@/features/titles/api';
 import { joinFacts, longDate, plural } from '@/features/titles/format';
-import { colors, radius, space } from '@/theme';
+import { PlanSheet } from '@/features/plans/sheets';
+import { colors, fonts, radius, space } from '@/theme';
 
 import { Button } from './button';
 import { Icon, type IconName } from './icon';
 import { Txt } from './text';
 import { Stars, VerdictBadge, VerdictBar } from './verdict';
 
-/** Watchlist, watched and favorite, at the top of a title's page. */
+/** What you can do with a title, at the top of a title's page. */
 export function TitleActions({ title }: { title: Summary }) {
   const { item, ready } = useLibraryItem(title.id);
   const { setWatchlist, setFavorite } = useLibraryActions();
   const open = useSheet();
-  const action = (icon: IconName, label: string, on: boolean, onPress: () => void) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} aria-selected={on}
+  const [planning, setPlanning] = useState(false);
+  const action = (icon: IconName, label: string, spoken: string, on: boolean, onPress: () => void) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={spoken} aria-selected={on}
       disabled={!ready} onPress={onPress}
-      style={({ pressed }) => [styles.action, on && styles.on, (pressed || !ready) && { opacity: 0.55 }]}>
-      <Icon name={icon} color={on ? colors.accentText : colors.text} />
-      <Txt variant="small" center>{label}</Txt>
+      style={({ pressed }) => [styles.action, (pressed || !ready) && { opacity: 0.55 }]}>
+      <Icon name={icon} color={on ? colors.success : colors.text} size={25} />
+      <Txt variant="small" center numberOfLines={1} style={{ fontFamily: fonts.semibold }}>{label}</Txt>
     </Pressable>
   );
   const listed = item?.inWatchlist ?? false;
@@ -30,9 +32,12 @@ export function TitleActions({ title }: { title: Summary }) {
   const times = item?.timesWatched ?? 0;
   return (
     <View style={styles.actions}>
-      {action(listed ? 'bookmark' : 'bookmark-outline', listed ? 'In Watchlist' : 'Watchlist', listed, () => void setWatchlist(title, !listed))}
-      {action(times ? 'check-circle' : 'check-circle-outline', times > 1 ? `Watched ${times} times` : times ? 'Watched' : 'Mark Watched', times > 0, () => open({ kind: 'watch', title }))}
-      {action(favorite ? 'heart' : 'heart-outline', 'Favorite', favorite, () => void setFavorite(title, !favorite))}
+      {action(listed ? 'bookmark' : 'bookmark-outline', listed ? 'Saved' : 'Save', listed ? 'Saved to Watchlist' : 'Save to Watchlist', listed, () => void setWatchlist(title, !listed))}
+      {action(times ? 'check-circle' : 'check-circle-outline', times > 1 ? `Seen ${times}×` : times ? 'Seen' : 'Seen it', times > 1 ? `Seen ${times} times` : times ? 'Seen' : 'Seen it', times > 0, () => open({ kind: 'watch', title }))}
+      {action(favorite ? 'heart' : 'heart-outline', 'Favorite', 'Favorite', favorite, () => void setFavorite(title, !favorite))}
+      {action('send-outline', 'Send', 'Send to a friend', false, () => open({ kind: 'recommend', title }))}
+      {title.type === 'movie' && action('ticket-confirmation-outline', 'Plan', 'Plan with a group', false, () => setPlanning(true))}
+      {planning && <PlanSheet title={title} onClose={() => setPlanning(false)} />}
     </View>
   );
 }
@@ -80,13 +85,7 @@ export function MyRecord({ title }: { title: Summary }) {
           <Txt>{item.note}</Txt>
           <Txt variant="small" tone="muted">{joinFacts([longDate(day), 'Only you can see this'])}</Txt>
         </View>
-      ) : (
-        <Button kind="outline" icon="note-plus-outline" label="Add a private note" onPress={() => open({ kind: 'note', title })} />
-      )}
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        <View style={{ flex: 1 }}><Button kind="outline" icon="playlist-plus" label="Add to a list" onPress={() => open({ kind: 'lists', title })} /></View>
-        <View style={{ flex: 1 }}><Button kind="outline" icon="account-group-outline" label="Add to a group" onPress={() => open({ kind: 'groups', title })} /></View>
-      </View>
+      ) : null}
       {totals && (
         <View style={styles.card}>
           <Txt variant="heading">Everyone’s verdict</Txt>
@@ -108,12 +107,8 @@ function Edit({ label, onPress }: { label: string; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: space.sm, alignSelf: 'stretch' },
-  action: {
-    flex: 1, minHeight: 68, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 4,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
-  },
-  on: { borderColor: colors.accent, backgroundColor: colors.accentDim },
-  card: { gap: space.sm, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  action: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  card: { gap: space.sm, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.fill },
   head: { flexDirection: 'row', alignItems: 'center' },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
 });

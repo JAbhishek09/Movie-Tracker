@@ -29,17 +29,14 @@ export function ServiceLogo({ service, size = 28 }: { service: Service; size?: n
 /** TMDB requires this wherever its streaming data appears. */
 export const JustWatchCredit = () => <Txt variant="small" tone="muted">Streaming data from JustWatch</Txt>;
 
-export function WhereToWatch({ title }: { title: Summary }) {
-  const mine = useMyServices();
-  const country = mine.data?.country;
-  const query = useAvailability(country, [title.id]);
-  const found = query.data?.[0];
-  const services = (country && mine.data?.services[country]) || [];
+/** Opens the title on a service: its exact page when we know it, else that service's search. */
+export function useOpenOffer(title: Summary | undefined, country: string | undefined, page: string | null | undefined) {
   const toast = useToast();
   const [opening, setOpening] = useState<string | null>(null);
   const open = async (offer: Offer) => {
+    if (!title) return;
     const search = serviceLink(offer.name, title.name, country ?? '');
-    const fallback = search?.url ?? found?.link ?? null;
+    const fallback = search?.url ?? page ?? null;
     if (!country || (!fallback && !linkService(offer.name))) return toast(`Look for “${title.name}” on ${offer.name}`);
     let direct: string | null = null;
     const address = async () => {
@@ -62,6 +59,31 @@ export function WhereToWatch({ title }: { title: Summary }) {
       setOpening(null);
     }
   };
+  return { open, opening };
+}
+
+/** The service to offer first: one the person pays for, then any included one. */
+export const bestOffer = (offers: Offer[] | null | undefined, mine: number[]) => {
+  const included = (offers ?? []).filter((o) => o.kind === 'stream' || o.kind === 'free');
+  return included.find((o) => mine.includes(o.id)) ?? included[0];
+};
+
+/** One main button for a title's page. The full list is further down. */
+export function WatchButton({ title }: { title: Summary }) {
+  const mine = useMyServices().data;
+  const found = useAvailability(mine?.country, [title.id]).data?.[0];
+  const { open, opening } = useOpenOffer(title, mine?.country, found?.link);
+  const best = bestOffer(found?.offers, (mine && mine.services[mine.country]) ?? []);
+  return best ? <Button icon="play" busy={opening !== null} label={`Watch on ${best.name}`} onPress={() => void open(best)} /> : null;
+}
+
+export function WhereToWatch({ title }: { title: Summary }) {
+  const mine = useMyServices();
+  const country = mine.data?.country;
+  const query = useAvailability(country, [title.id]);
+  const found = query.data?.[0];
+  const services = (country && mine.data?.services[country]) || [];
+  const { open, opening } = useOpenOffer(title, country, found?.link);
   const retry = () => void (mine.isError ? mine.refetch() : query.refetch());
 
   return (
@@ -84,7 +106,7 @@ export function WhereToWatch({ title }: { title: Summary }) {
                             style={({ pressed }) => [styles.service, have && styles.have, pressed && { opacity: 0.6 }]}>
                             <ServiceLogo service={offer} />
                             <Txt variant="small">{offer.name}</Txt>
-                            {have && <Icon name="check" size={16} color={colors.accentText} />}
+                            {have && <Icon name="check" size={16} color={colors.success} />}
                             {opening === `${offer.kind}-${offer.id}` ? <ActivityIndicator size={14} color={colors.muted} /> : <Icon name="open-in-new" size={14} color={colors.muted} />}
                           </Pressable>
                         );
@@ -110,6 +132,6 @@ const styles = StyleSheet.create({
     minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: 6, paddingRight: space.md,
     borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.raised,
   },
-  have: { borderColor: colors.accent, backgroundColor: colors.accentDim },
+  have: { borderColor: colors.success },
   logo: { borderRadius: 6, overflow: 'hidden', backgroundColor: colors.border },
 });

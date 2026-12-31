@@ -40,6 +40,6 @@ export default function SummaryStep() {
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: space.xl, paddingVertical: space.xl },
-  card: { gap: space.lg, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  card: { gap: space.lg, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
 });

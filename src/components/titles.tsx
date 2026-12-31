@@ -13,9 +13,9 @@ import { Txt } from './text';
 export const imageUrl = (path: string, size: 'w92' | 'w185' | 'w342' | 'w780' | 'w1280') =>
   `https://image.tmdb.org/t/p/${size}${path}`;
 
-export function Poster({ path, name, width }: { path: string | null; name: string; width: number | '100%' }) {
+export function Poster({ path, name, width, rounded }: { path: string | null; name: string; width: number | '100%'; rounded?: boolean }) {
   return (
-    <View style={[styles.poster, { width }]}>
+    <View style={[styles.poster, { width }, rounded && { borderRadius: 18 }]}>
       {/* Shown underneath, so a missing or slow poster still says what it is. */}
       <View style={styles.fallback}>
         <Icon name="movie-open-outline" color={colors.muted} />
@@ -47,17 +47,19 @@ export function Score({ value }: { value: number | null }) {
 const linkTo = (title: Summary) =>
   ({ pathname: '/title/[type]/[id]', params: { type: title.type, id: String(title.tmdbId) } }) as const;
 
-export function TitleCard({ title, width, detail }: { title: Summary; width: number | '100%'; detail?: string }) {
+export function TitleCard({ title, width, detail, plain }: { title: Summary; width: number | '100%'; detail?: string; plain?: boolean }) {
   return (
     <Link href={linkTo(title)} asChild>
       <Pressable accessibilityRole="link" accessibilityLabel={joinFacts([title.name, title.year, detail ?? null])} style={{ width, gap: 6 }}>
         <Poster path={title.posterPath} name={title.name} width="100%" />
         <Txt variant="label" numberOfLines={1}>{title.name}</Txt>
-        <View style={styles.line}>
-          <Txt variant="small" tone="muted">{title.year ?? 'Date unknown'}</Txt>
-          <Score value={title.score} />
-        </View>
-        {detail && <Txt variant="small" tone="muted" numberOfLines={2}>{detail}</Txt>}
+        {!plain && (
+          <View style={styles.line}>
+            <Txt variant="small" tone="muted">{title.year ?? 'Date unknown'}</Txt>
+            <Score value={title.score} />
+          </View>
+        )}
+        {detail && <Txt variant="small" tone="muted" numberOfLines={plain ? 3 : 2} style={plain && { paddingRight: 28 }}>{detail}</Txt>}
       </Pressable>
     </Link>
   );
@@ -134,12 +136,12 @@ export function Portrait({ path, size }: { path: string | null; size: number }) 
 }
 
 const styles = StyleSheet.create({
-  poster: { aspectRatio: 2 / 3, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.border },
+  poster: { aspectRatio: 2 / 3, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.raised },
   fallback: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 6, gap: 4 },
   score: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  row: { flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  personRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  row: { flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.card },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.card },
   rowMain: { flex: 1, flexDirection: 'row', gap: space.md },
   menu: { marginVertical: -space.sm, marginRight: -space.sm, marginLeft: -space.sm },
   rowText: { flex: 1, gap: 4 },

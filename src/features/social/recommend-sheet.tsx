@@ -89,7 +89,7 @@ export function RecommendSheet({ title, to, onClose }: { title: Summary; to?: st
           return (
             <Pressable key={friend.id} accessibilityRole="checkbox" accessibilityLabel={friend.name} aria-checked={on}
               onPress={() => setPicked(toggle(ready, friend.id, MAX_PEOPLE))} style={styles.friend}>
-              <Avatar path={friend.photo_path} size={38} />
+              <Avatar name={friend.name} path={friend.photo_path} size={38} />
               <View style={{ flex: 1 }}>
                 <Txt variant="label" numberOfLines={1}>{friend.name}</Txt>
                 <Txt variant="small" tone="muted">@{friend.username}</Txt>

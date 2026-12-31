@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   cell: { padding: 6 },
   card: {
     minHeight: 98, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
+    borderRadius: radius.lg, backgroundColor: colors.card,
   },
   posters: { flexDirection: 'row', gap: 4 },
   none: { width: 48, height: 72, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, backgroundColor: colors.raised },

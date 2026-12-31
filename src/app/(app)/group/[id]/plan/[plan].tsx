@@ -60,7 +60,7 @@ function Body({ plan }: { plan: Plan }) {
     const voted = option.voters.some((v) => v.id === me);
     const passed = Date.parse(option.startsAt) < now;
     return (
-      <View key={option.id} style={[styles.card, option.id === chosen?.id && { borderColor: colors.accent }]}>
+      <View key={option.id} style={[styles.card, option.id === chosen?.id && { borderColor: colors.star }]}>
         <View style={styles.line}>
           <Txt variant="heading" style={{ flex: 1 }}>{option.cinema}</Txt>
           <View style={{ alignItems: 'flex-end' }}>
@@ -163,7 +163,7 @@ function AfterShow({ plan, me }: { plan: Plan; me?: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.sm, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  card: { gap: space.sm, padding: space.lg, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.card, backgroundColor: colors.card },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   links: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.sm },
   best: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.success },

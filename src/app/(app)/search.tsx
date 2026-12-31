@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { ChipRow } from '@/components/chips';
+import { Segments } from '@/components/chips';
 import { Field } from '@/components/field';
 import { Icon } from '@/components/icon';
 import { InfiniteList } from '@/components/infinite-list';
 import { goBack, Header, Screen } from '@/components/screen';
 import { Empty } from '@/components/state-view';
+import { MoreLike, PersonTitles } from '@/components/suggestions';
 import { Txt } from '@/components/text';
 import { PersonRow, TitleRow } from '@/components/titles';
 import { useSession } from '@/features/auth/session';
@@ -16,6 +17,7 @@ import { useSheet } from '@/features/library/sheets';
 import { useGroupActions, useMyGroups } from '@/features/groups/api';
 import { useListActions, useLists } from '@/features/lists/api';
 import { usePeople } from '@/features/social/api';
+import { bestMatch } from '@/features/suggestions/pick';
 import { joinPages, type SearchTab, type Summary, useSearch } from '@/features/titles/api';
 import { useRecentSearches } from '@/features/titles/recent';
 import { useToast } from '@/lib/toast';
@@ -26,7 +28,7 @@ import { colors, space } from '@/theme';
 const tabs: { value: SearchTab; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'movie', label: 'Movies' },
-  { value: 'tv', label: 'TV Shows' },
+  { value: 'tv', label: 'Web series' },
   { value: 'person', label: 'People' },
 ];
 
@@ -63,6 +65,12 @@ export default function Search() {
   const query = useDebounced(text.trim(), 350);
   const results = useSearch(query, tab);
   const people = results.data?.pages[0]?.people ?? [];
+  // While adding to a list or a group, taps mean something else, so results stay a plain list.
+  const browsing = tab === 'all' && !adding && !params.list && !params.group && !params.to;
+  const match = browsing ? bestMatch(query, (results.data?.pages[0]?.items ?? []).filter((item) => 'type' in item)) : undefined;
+  // Each suggestion costs a few requests, so wait until typing has really stopped.
+  const settled = useDebounced(query, 600) === query;
+  const matches = joinPages(results.data?.pages).filter((item) => item.id !== match?.id || !('type' in item));
   const { recent, remember, clear } = useRecentSearches(session?.user.id ?? '');
 
   return (
@@ -95,18 +103,28 @@ export default function Search() {
         )
       ) : (
         <>
-          <View style={styles.chips}><ChipRow label="Show" options={tabs} value={tab} onChange={setTab} /></View>
+          <View style={styles.chips}><Segments label="Show" options={tabs} value={tab} onChange={setTab} /></View>
           <View style={{ flex: 1 }} onTouchEnd={() => remember(query)}>
             <InfiniteList
               query={results}
-              items={joinPages(results.data?.pages)}
+              items={matches}
               renderItem={(item) => ('type' in item ? (
                 <TitleRow title={item} onPress={list ? () => void toggle(item) : group ? () => void addToGroup(group.group, item) : friend ? () => open({ kind: 'recommend', title: item, to: friend.id }) : adding ? () => open({ kind: 'actions', title: item }) : undefined}
                   extra={list?.items.some((i) => i.title.id === item.id) ? <Txt variant="small" tone="success">In “{list.name}”</Txt>
                     : group?.titleIds.includes(item.id) ? <Txt variant="small" tone="success">Already shared</Txt> : undefined} onMenu={() => open({ kind: 'actions', title: item })} />
               ) : <PersonRow person={item} />)}
-              header={people.length > 0 ? (
-                <View style={styles.people}>{people.map((person) => <PersonRow key={person.id} person={person} />)}</View>
+              header={match || people.length > 0 ? (
+                <View style={styles.people}>
+                  {match && (
+                    <View style={styles.match}>
+                      <TitleRow title={match} onMenu={() => open({ kind: 'actions', title: match })} />
+                      {settled && <MoreLike key={match.id} title={match} />}
+                      {(matches.length > 0 || people.length > 0) && <Txt variant="heading">More results</Txt>}
+                    </View>
+                  )}
+                  {people.map((person) => <PersonRow key={person.id} person={person} />)}
+                  {!match && browsing && settled && people[0] && <PersonTitles key={people[0].id} person={people[0]} />}
+                </View>
               ) : undefined}
               empty={people.length > 0 ? <View /> : <Empty icon="magnify-close" title="No results" body={`Nothing matches “${query}”. Check the spelling or try fewer words.`} />}
             />
@@ -119,7 +137,8 @@ export default function Search() {
 
 const styles = StyleSheet.create({
   people: { gap: space.md, padding: 6 },
-  chips: { width: '100%', maxWidth: PAGE, alignSelf: 'center' },
+  match: { gap: space.lg },
+  chips: { width: '100%', maxWidth: PAGE, alignSelf: 'center', paddingHorizontal: space.lg, paddingBottom: space.sm },
   column: { width: '100%', maxWidth: PAGE, alignSelf: 'center', padding: space.lg },
   recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   recent: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.md },

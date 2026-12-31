@@ -26,7 +26,8 @@ A private app for tracking movies and TV shows, recommending them to friends you
 | M4 | Private groups, shared watchlists, group activity, and member stats | Live |
 | M5 | Reports, moderation queue, account settings, CSV/JSON data export, deletion, and store prep | Live |
 | M6A | Cinema booking links and group movie nights | Live |
-| Post-M6A | Taste-based suggestions by actor, director, and creator | Built |
+| Post-M6A | Taste-based suggestions by actor, director, and creator | Live |
+| New look | Poster-first design, verdict stamps, *Kya mood hai?* picker, and *Aur dekho* on every title | Built |
 | Launch | Google Play closed test | Planned |
 | M6B | Upcoming calendar, stats, year recap, and Letterboxd export import | Planned |
 

@@ -107,7 +107,7 @@ function DeleteSheet({ comment, onDelete, onClose }: { comment: Comment; onDelet
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.sm, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  card: { gap: space.sm, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
   comment: { gap: 2, paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   write: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
 });

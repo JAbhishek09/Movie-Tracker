@@ -1,5 +1,5 @@
 import type { LibraryItem } from '@/features/library/types';
-import type { ForYou, Maker, Suggestion } from '@/features/titles/api';
+import type { ForYou, Maker, MakerRow, Suggestion, Summary, TitleType } from '@/features/titles/api';
 
 export type Seed = { type: 'movie' | 'tv'; tmdbId: number; loved: boolean };
 export const MAX_SEEDS = 12;
@@ -35,12 +35,32 @@ export function reasonOf(makers: Maker[]): string {
   return made ? `By ${made.name}` : acts ? `With ${acts.name}` : 'Similar title';
 }
 
+/** Movies and shows apart, the kind being looked at first. */
+export function byKind<T extends Summary>(titles: T[], first: TitleType, most = SHOWN): { type: TitleType; titles: T[] }[] {
+  return [first, first === 'movie' ? 'tv' as const : 'movie' as const]
+    .map((type) => ({ type, titles: titles.filter((t) => t.type === type).slice(0, most) })).filter((group) => group.titles.length > 0);
+}
+export const kindLabel = { movie: 'Movies', tv: 'Web series and shows' };
+
+/** The best of everything: what shares two people first, then the star, the director and similar titles in turn. */
+export function blend(rows: MakerRow[], similar: Summary[]): Suggestion[] {
+  const makers = new Map<number, Maker[]>();
+  for (const row of rows) for (const t of row.titles) makers.set(t.id, [...(makers.get(t.id) ?? []), row.maker]);
+  const starsFirst = [...rows].sort((a, b) => Number(isMaker(a.maker)) - Number(isMaker(b.maker)));
+  const [star, ...others] = starsFirst.filter((r) => !isMaker(r.maker));
+  const lines = [star?.titles ?? [], ...starsFirst.filter((r) => isMaker(r.maker)).map((r) => r.titles), similar, ...others.map((r) => r.titles)];
+  const longest = Math.max(0, ...lines.map((l) => l.length));
+  const turns = Array.from({ length: longest }, (_, i) => lines.flatMap((l) => l[i] ?? [])).flat();
+  const unique = [...new Map(turns.map((t) => [t.id, { ...t, makers: makers.get(t.id) ?? [] }])).values()];
+  return [...unique.filter((t) => t.makers.length > 1), ...unique.filter((t) => t.makers.length <= 1)];
+}
+
 export type Row = { key: string; heading: string; titles: Suggestion[] };
 /** Rows for Home, without anything already saved or seen, and with no title twice. */
-export function rowsOf(answer: ForYou, items: LibraryItem[]): Row[] {
+export function rowsOf(answer: ForYou, items: LibraryItem[], kind: 'all' | TitleType = 'all'): Row[] {
   const used = new Set(items.filter((item) => isDone(item) || item.inWatchlist || item.favorite).map((item) => item.id));
   const take = (titles: Suggestion[]) => {
-    const fresh = titles.filter((t) => !used.has(t.id)).slice(0, SHOWN);
+    const fresh = titles.filter((t) => !used.has(t.id) && (kind === 'all' || t.type === kind)).slice(0, SHOWN);
     fresh.forEach((t) => used.add(t.id));
     return fresh;
   };
@@ -57,4 +77,32 @@ export function leadsOf(makers: Maker[] | undefined): Maker[] {
   const acts = (makers ?? []).filter((m) => !isMaker(m) && m.id !== made?.id).slice(0, 2);
   return made ? [made, ...acts] : acts;
 }
-export const rowHeading = (maker: Maker) => (isMaker(maker) ? `More from ${maker.name}` : `More with ${maker.name}`);
+
+/** Ignores case, accents, punctuation and a leading "The", so "avengers" is "The Avengers". */
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().replace(/^the (?=.)/, '');
+/**
+ * The title someone most likely means. The exact name wins, even below others: "king" finds King before Tulsa King.
+ * Then a top result that starts the same way. Otherwise nothing, because a wrong guess only gets in the way.
+ */
+export function bestMatch(query: string, titles: Summary[]): Summary | undefined {
+  const wanted = plain(query);
+  if (wanted === '') return undefined;
+  const top = titles[0];
+  return titles.find((t) => plain(t.name) === wanted) ?? (top && wanted.length > 2 && plain(top.name).startsWith(wanted) ? top : undefined);
+}
+
+export type Card = { title: Summary; reason: string };
+const MOST = 9;
+
+/** A few titles to go through one by one: from friends and from taste in turn, then what is popular. */
+export function dealCards(sent: Card[], rows: Row[], trending: Summary[], skip: Set<number>): Card[] {
+  const taste = rows.map((row) => row.titles.map((t): Card => {
+    const because = row.key === 'people' ? reasonOf(t.makers) : t.makers.length > 0 ? reasonOf(t.makers) : row.heading;
+    return { title: t, reason: because };
+  }));
+  const piles = [...taste, sent];
+  const turns = Array.from({ length: MOST }, (_, i) => piles.flatMap((pile) => pile[i] ?? [])).flat();
+  const all = [...turns, ...trending.map((title) => ({ title, reason: 'Trending this week' }))];
+  const seen = new Set(skip);
+  return all.filter(({ title }) => title.posterPath && !seen.has(title.id) && Boolean(seen.add(title.id))).slice(0, MOST);
+}

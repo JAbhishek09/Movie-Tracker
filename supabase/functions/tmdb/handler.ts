@@ -240,6 +240,29 @@ export function bestCredits(role: Maker['role'], credits: { cast?: RawCredit[]; 
     .sort((a, b) => b.quality - a.quality);
 }
 
+// Movies and shows use different genre lists. The closest match in the other one.
+const TO_TV: Record<number, number> = { 28: 10759, 12: 10759, 878: 10765, 14: 10765, 10752: 10768, 53: 80, 27: 9648, 10749: 18, 36: 18, 10402: 18 };
+const TO_MOVIE: Record<number, number> = { 10759: 28, 10765: 878, 10768: 10752, 10762: 10751, 10766: 18 };
+const NOT_STORIES = '10763,10764,10766,10767';
+
+export const MOODS = ['thrilled', 'happy', 'emotional', 'scared', 'inspired', 'anything'] as const;
+type Mood = (typeof MOODS)[number];
+type MoodRule = { genres: number[] } | { genre: string };
+const MOOD_RULES: Record<Exclude<Mood, 'anything'>, Record<TitleType, MoodRule>> = {
+  thrilled: { movie: { genres: [53, 80, 28] }, tv: { genres: [80, 9648, 10759] } },
+  happy: { movie: { genres: [35] }, tv: { genres: [35] } },
+  emotional: { movie: { genres: [18, 10749] }, tv: { genres: [18] } },
+  scared: { movie: { genres: [27] }, tv: { genre: 'horror' } },
+  inspired: { movie: { genre: 'biography' }, tv: { genre: 'biography' } },
+};
+// With the family: the same feeling, without the violence.
+const FAMILY_RULES: Partial<Record<Mood, Record<TitleType, MoodRule>>> = {
+  thrilled: { movie: { genres: [12, 9648] }, tv: { genres: [9648, 10765] } },
+  scared: { movie: { genres: [14, 9648] }, tv: { genres: [9648, 10765] } },
+};
+// In India, films in Indian languages come up beside English ones.
+const LANGUAGES: Record<string, string> = { IN: 'hi|ta|te|ml|kn|mr|bn|pa|en' };
+
 const keyOf = (t: { type: TitleType; tmdbId: number }) => `${t.type}:${t.tmdbId}`;
 /** A director says most about a movie, then the leads. Later names count less. */
 const weighMakers = (makers: Maker[]) => {
@@ -468,6 +491,48 @@ export async function handle(body: unknown, deps: Deps): Promise<unknown> {
       return makers.map((maker, i): MakerRow => ({
         maker, titles: (rows[i] ?? []).flatMap((t) => saved.get(keyOf(t)) ?? []),
       })).filter((row) => row.titles.length > 0);
+    }
+
+    // "Can't decide?" A page of titles that fit, for the app to pick one from.
+    case 'mood': {
+      const mood = oneOf(input.mood, MOODS);
+      const time = oneOf(input.time, ['short', 'long', 'series'] as const);
+      const company = oneOf(input.company, ['alone', 'friends', 'family'] as const);
+      const country = countryOf(input.country);
+      const services = Array.isArray(input.services) ? input.services.slice(0, 60).map((id) => whole(id, 1, 2_000_000_000)) : [];
+      const type: TitleType = time === 'series' ? 'tv' : 'movie';
+      const rule = mood === 'anything' ? null : ((company === 'family' && FAMILY_RULES[mood]?.[type]) || MOOD_RULES[mood][type]);
+      return page(await tmdb<RawPage<Raw>>(`/discover/${type}`, {
+        ...(rule && ('genre' in rule ? await genreFilter(rule.genre, type) : { with_genres: rule.genres.join('|') })),
+        without_genres: [NOT_STORIES, ...(company === 'family' ? ['27', '80', '53'] : [])].join(','),
+        ...(time === 'short' && { 'with_runtime.lte': 120, 'with_runtime.gte': 60 }), ...(time === 'long' && { 'with_runtime.gte': 121 }),
+        ...(services.length > 0 && { with_watch_providers: services.join('|'), watch_region: country, with_watch_monetization_types: 'flatrate|free|ads' }),
+        ...(LANGUAGES[country] && { with_original_language: LANGUAGES[country] }),
+        // Friends agree on what everyone has heard of. Alone, the best rated.
+        sort_by: company === 'alone' ? 'vote_average.desc' : 'popularity.desc',
+        'vote_count.gte': type === 'tv' ? 50 : 150, 'vote_average.gte': 6.5, include_adult: 'false', page: whole(input.page, 1, 20, 1),
+      }), type);
+    }
+
+    // Shows that feel like a movie, or movies that feel like a show. TMDB only suggests the same kind.
+    case 'across': {
+      const type = oneOf(input.type, ['movie', 'tv'] as const);
+      const other: TitleType = type === 'movie' ? 'tv' : 'movie';
+      const raw = await tmdb<RawDetails>(`/${type}/${whole(input.tmdbId, 1, 2_000_000_000)}`);
+      const map = type === 'movie' ? TO_TV : TO_MOVIE;
+      const genres = [...new Set((raw.genres ?? []).map((g) => map[g.id] ?? g.id))].filter((id) => GENRE_NAMES[id]);
+      if (genres.length === 0) return [];
+      const language = /^[a-z]{2}$/.test(raw.original_language ?? '') ? raw.original_language as string : 'en';
+      const find = async (params: Record<string, string | number>) => (await tmdb<RawPage<Raw>>(`/discover/${other}`, {
+        with_genres: genres.join('|'), include_adult: 'false', sort_by: 'vote_average.desc', ...(other === 'tv' && { without_genres: NOT_STORIES }), ...params,
+      })).results ?? [];
+      // Same language first. Outside English, good shows have far fewer votes.
+      const near = await find({ with_original_language: language, 'vote_count.gte': language === 'en' ? 500 : MIN_VOTES });
+      const all = near.length >= 6 || language === 'en' ? near : [...near, ...(await find({ with_original_language: 'en', 'vote_count.gte': 1000 }))];
+      const shared = (r: Raw) => (r.genre_ids ?? []).filter((id) => genres.includes(id)).length;
+      const isNear = (r: Raw) => Number(near.includes(r));
+      return save(all.filter((r) => !r.adult && (r.vote_average ?? 0) >= MIN_SCORE)
+        .sort((a, b) => isNear(b) - isNear(a) || shared(b) - shared(a)).map((r) => toTitle(r, other)));
     }
 
     // `seeds` are titles the person likes, best first. The first `spotlight` get a row of their own.
