@@ -18,6 +18,8 @@ import { bestOffer, useOpenOffer } from './where-to-watch';
 
 const pageOf = (title: Summary) => ({ pathname: '/title/[type]/[id]', params: { type: title.type, id: String(title.tmdbId) } }) as const;
 
+const pickByMood = () => router.push('/mood');
+
 export type DeckState = ReturnType<typeof useDeck> & { at: number; next: () => void };
 /** Kept by Home, because the poster in front also colours the page. */
 export function useDeckState(): DeckState {
@@ -60,11 +62,12 @@ export function Deck({ deck }: { deck: DeckState }) {
             {watch}
             <Button kind="outline" icon="bookmark-outline" label="Save" onPress={() => void setWatchlist(title, true)} />
             {cards.length > 1 && <Button kind="outline" icon="shuffle-variant" label="Show another" onPress={next} />}
+            <Button kind="outline" icon="dice-5-outline" label="Can’t decide?" onPress={pickByMood} />
           </View>
         </View>
         <View style={styles.pile}>
-          {front(230)}
-          {cards.length > 1 && <View style={styles.under} aria-hidden><Poster path={beside(1)?.title.posterPath ?? null} name="" width={176} rounded /></View>}
+          {front(186)}
+          {cards.length > 1 && <View style={styles.under} aria-hidden><Poster path={beside(1)?.title.posterPath ?? null} name="" width={142} rounded /></View>}
         </View>
       </View>
     );
@@ -86,6 +89,11 @@ export function Deck({ deck }: { deck: DeckState }) {
         <View style={{ flex: 1 }}>{watch}</View>
         {cards.length > 1 && <Round icon="shuffle-variant" label="Show another" onPress={next} />}
       </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Can’t decide?" onPress={pickByMood} style={({ pressed }) => [styles.mood, pressed && { opacity: 0.6 }]}>
+        <Icon name="dice-5-outline" size={20} color={colors.star} />
+        <Txt variant="label">Can’t decide?</Txt>
+        <Txt tone="muted">Pick by mood</Txt>
+      </Pressable>
     </View>
   );
 }
@@ -104,9 +112,10 @@ const styles = StyleSheet.create({
   why: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
   buttons: { flexDirection: 'row', gap: 10 },
   round: { width: 52, height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill },
-  panel: { flexDirection: 'row', alignItems: 'center', gap: space.xxl, padding: 36, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.07)' },
-  big: { fontSize: 76, lineHeight: 76 },
+  mood: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  panel: { flexDirection: 'row', alignItems: 'center', gap: space.xxl, paddingVertical: 28, paddingHorizontal: 36, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.07)' },
+  big: { fontSize: 64, lineHeight: 64 },
   wideButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  pile: { width: 350, flexDirection: 'row', alignItems: 'center' },
+  pile: { width: 284, flexDirection: 'row', alignItems: 'center' },
   under: { position: 'absolute', right: 0, zIndex: -1, opacity: 0.55 },
 });

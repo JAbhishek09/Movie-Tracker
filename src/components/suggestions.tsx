@@ -8,6 +8,7 @@ import { type Maker, type Person, type Summary, type TitleType, usePerson } from
 import { useLayout } from '@/lib/use-layout';
 import { space } from '@/theme';
 
+import { Button } from './button';
 import { ChipRow, Segments } from './chips';
 import { Loading } from './state-view';
 import { Txt } from './text';
@@ -18,19 +19,25 @@ type Kind = 'all' | TitleType;
 /** On Home. An extra, so it stays quiet when it has nothing or cannot load. */
 export function ForYou() {
   const [kind, setKind] = useState<Kind>('all');
+  const [more, setMore] = useState(false);
+  const { wide } = useLayout();
   const { rows, loading, filling } = useForYou(kind);
+  // Two rows at first, one of them web series, so the rest of Home is not pushed far down.
+  const second = rows.find((row) => row.key === 'shows-like' && row !== rows[0]) ?? rows[1];
+  const shown = kind !== 'all' || more ? rows : rows.filter((row) => row === rows[0] || row === second);
   if (loading) return <><Txt variant="heading">For you</Txt><Loading /></>;
   if (rows.length === 0 && kind === 'all') return null;
   return (
     <>
       <View style={styles.kinds}><Segments<Kind> label="Suggestions" value={kind} onChange={setKind} options={[{ value: 'all', label: 'For you' }, { value: 'movie', label: 'Movies' }, { value: 'tv', label: 'Web series' }]} /></View>
       {rows.length === 0 && (filling ? <Loading /> : <Txt tone="muted">Nothing new here right now. Try again later.</Txt>)}
-      {rows.map((row) => (
+      {shown.map((row) => (
         <View key={row.key} style={styles.row}>
           <Txt variant="heading">{row.heading}</Txt>
-          <TitleShelf titles={row.titles} cardWidth={124} detail={(title) => row.note ?? reasonOf(title.makers)} />
+          <TitleShelf titles={row.titles} cardWidth={wide ? 148 : 124} detail={(title) => row.note ?? reasonOf(title.makers)} />
         </View>
       ))}
+      {shown.length < rows.length && <Button kind="outline" icon="chevron-down" label="More suggestions" onPress={() => setMore(true)} />}
     </>
   );
 }
