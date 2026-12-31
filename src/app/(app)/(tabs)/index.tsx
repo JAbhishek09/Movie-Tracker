@@ -88,13 +88,13 @@ export default function Home() {
               <View style={styles.news}>{groupNews.map((event) => <EventRow key={`${event.group.id}-${event.kind}-${event.person.id}-${event.title?.id}`} event={event} where={event.group} />)}</View>
             </>
           )}
-          <ForYou />
           {watchlist.length > 0 && (
             <>
               <Heading title="Your watchlist" all="See all watchlist" onAll={() => router.push('/my-movies?tab=watchlist')} />
               <TitleShelf titles={watchlist.slice(0, 10)} cardWidth={112} />
             </>
           )}
+          <ForYou />
           {noFriends && <Prompt icon="account-plus-outline" title="Find your friends" body="Add people whose taste you trust, and swap recommendations." onPress={() => router.push('/friends')} />}
           {watchlist.length + watching.length === 0 && (
             <>

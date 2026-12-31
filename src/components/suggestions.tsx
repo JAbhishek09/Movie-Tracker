@@ -18,17 +18,17 @@ type Kind = 'all' | TitleType;
 /** On Home. An extra, so it stays quiet when it has nothing or cannot load. */
 export function ForYou() {
   const [kind, setKind] = useState<Kind>('all');
-  const { rows, loading } = useForYou(kind);
+  const { rows, loading, filling } = useForYou(kind);
   if (loading) return <><Txt variant="heading">For you</Txt><Loading /></>;
   if (rows.length === 0 && kind === 'all') return null;
   return (
     <>
       <View style={styles.kinds}><Segments<Kind> label="Suggestions" value={kind} onChange={setKind} options={[{ value: 'all', label: 'For you' }, { value: 'movie', label: 'Movies' }, { value: 'tv', label: 'Web series' }]} /></View>
-      {rows.length === 0 && <Txt tone="muted">Nothing here yet. Mark more titles as Must Watch to get suggestions.</Txt>}
+      {rows.length === 0 && (filling ? <Loading /> : <Txt tone="muted">Nothing new here right now. Try again later.</Txt>)}
       {rows.map((row) => (
         <View key={row.key} style={styles.row}>
           <Txt variant="heading">{row.heading}</Txt>
-          <TitleShelf titles={row.titles} cardWidth={124} detail={(title) => reasonOf(title.makers)} />
+          <TitleShelf titles={row.titles} cardWidth={124} detail={(title) => row.note ?? reasonOf(title.makers)} />
         </View>
       ))}
     </>

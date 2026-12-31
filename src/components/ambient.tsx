@@ -11,7 +11,7 @@ export function Ambient({ path, height = 620 }: { path: string | null; height?: 
   return (
     <View style={[styles.box, { height }]} pointerEvents="none" aria-hidden>
       {path && <Image source={{ uri: imageUrl(path, 'w92') }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={22} transition={400} accessible={false} />}
-      <LinearGradient colors={['rgba(14,12,18,0.45)', 'rgba(14,12,18,0.62)', colors.background]} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['rgba(14,12,18,0.5)', 'rgba(14,12,18,0.78)', colors.background]} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }

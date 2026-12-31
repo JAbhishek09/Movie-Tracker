@@ -1,5 +1,5 @@
 import type { LibraryItem } from '@/features/library/types';
-import { bestMatch, blend, byKind, dealCards, leadsOf, pickSeeds, reasonOf, rowsOf } from '@/features/suggestions/pick';
+import { bestMatch, blend, byKind, dealCards, leadsOf, pickSeeds, reasonOf, rowsOf, withMore } from '@/features/suggestions/pick';
 import type { Maker, Suggestion } from '@/features/titles/api';
 
 const item = (id: number, over: Partial<LibraryItem> = {}) => ({
@@ -76,4 +76,14 @@ test('the deck on Home takes turns, and skips what is saved, repeated or has no 
   const cards = dealCards([{ title: s(4), reason: 'Bilal says watch it' }], rows, [s(5), s(6), s(4)], new Set([6]));
   expect(cards.map((c) => [c.title.id, c.reason])).toEqual([[1, 'By Nolan'], [3, 'With Leo'], [4, 'Bilal says watch it'], [2, 'Because you loved M1'], [5, 'Trending this week']]);
   expect(dealCards([], [], [], new Set())).toEqual([]);
+});
+
+test('extra rows fill in web series, without repeats or anything already saved', () => {
+  const s = (id: number) => ({ id, name: `M${id}`, type: 'tv' }) as unknown as Suggestion;
+  const own = [{ key: 'a', heading: 'A', titles: [s(1), s(2)] }];
+  const rows = withMore(own, [
+    { key: 'like', heading: 'Web series like X', note: 'Similar story', titles: [2, 3, 4, 9].map(s) }, { key: 'one', heading: 'Lonely', note: '', titles: [s(5)] },
+    { key: 'popular', heading: 'Popular web series', note: 'Popular now', titles: [3, 6, 7].map(s) },
+  ], [item(9, { inWatchlist: true })]);
+  expect(rows.map((r) => [r.heading, ids(r.titles)])).toEqual([['A', [1, 2]], ['Web series like X', [3, 4]], ['Popular web series', [6, 7]]]);
 });

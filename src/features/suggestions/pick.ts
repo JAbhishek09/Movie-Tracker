@@ -55,7 +55,7 @@ export function blend(rows: MakerRow[], similar: Summary[]): Suggestion[] {
   return [...unique.filter((t) => t.makers.length > 1), ...unique.filter((t) => t.makers.length <= 1)];
 }
 
-export type Row = { key: string; heading: string; titles: Suggestion[] };
+export type Row = { key: string; heading: string; titles: Suggestion[]; /** Said under every card, in place of who made it. */ note?: string };
 /** Rows for Home, without anything already saved or seen, and with no title twice. */
 export function rowsOf(answer: ForYou, items: LibraryItem[], kind: 'all' | TitleType = 'all'): Row[] {
   const used = new Set(items.filter((item) => isDone(item) || item.inWatchlist || item.favorite).map((item) => item.id));
@@ -105,4 +105,15 @@ export function dealCards(sent: Card[], rows: Row[], trending: Summary[], skip: 
   const all = [...turns, ...trending.map((title) => ({ title, reason: 'Trending this week' }))];
   const seen = new Set(skip);
   return all.filter(({ title }) => title.posterPath && !seen.has(title.id) && Boolean(seen.add(title.id))).slice(0, MOST);
+}
+
+/** Adds rows below the personal ones, without anything saved, seen or already shown. */
+export function withMore(rows: Row[], extra: { key: string; heading: string; note: string; titles: Summary[] }[], items: LibraryItem[]): Row[] {
+  const used = new Set([...items.filter((item) => isDone(item) || item.inWatchlist || item.favorite), ...rows.flatMap((row) => row.titles)].map((t) => t.id));
+  const added = extra.map((row): Row => {
+    const titles = row.titles.filter((t) => !used.has(t.id)).slice(0, SHOWN);
+    titles.forEach((t) => used.add(t.id));
+    return { ...row, titles: titles.map((t) => ({ ...t, makers: [] })) };
+  });
+  return [...rows, ...added.filter((row) => row.titles.length > 1)];
 }
