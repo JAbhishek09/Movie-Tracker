@@ -103,7 +103,7 @@ function Body({ title }: { title: Details }) {
     <>
       {title.backdropPath && (
         <View style={[styles.backdrop, wide && { height: 320 }]} pointerEvents="none">
-          <Image source={{ uri: imageUrl(title.backdropPath, wide ? 'w1280' : 'w780') }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+          <Image source={{ uri: imageUrl(title.backdropPath, wide ? 'w1280' : 'w780') }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top: '18%', left: '50%' }} accessible={false} />
           <LinearGradient colors={['rgba(14,12,18,0.05)', 'rgba(14,12,18,0.4)']} style={StyleSheet.absoluteFill} />
         </View>
       )}
